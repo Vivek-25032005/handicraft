@@ -1,0 +1,16 @@
+{
+  "/api/menu":          "/menuItems",
+  "/api/menu/:id":      "/menuItems/:id",
+  "/api/staff":         "/staff",
+  "/api/staff/:id":     "/staff/:id",
+  "/api/orders":        "/orders",
+  "/api/orders/:id":    "/orders/:id",
+  "/api/tables":        "/tables",
+  "/api/tables/:id":    "/tables/:id",
+  "/api/customers":     "/customers",
+  "/api/customers/:id": "/customers/:id",
+  "/api/categories":    "/categories",
+  "/api/settings":      "/settings",
+  "/api/settings/:id":  "/settings/:id",
+  "/api/audit":         "/auditLog"
+}
