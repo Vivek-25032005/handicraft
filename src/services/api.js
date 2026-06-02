@@ -193,6 +193,10 @@ export const ordersService = {
         await updateDoc(doc(db, "orders", String(id)), updateData);
         const snap = await getDoc(doc(db, "orders", String(id)));
         return normalizeOrder({ id: snap.id, ...snap.data() });
+    },
+    deleteOrder: async (id) => {
+        await deleteDoc(doc(db, "orders", String(id)));
+        return true;
     }
 };
 
@@ -362,10 +366,10 @@ export const reportsService = {
         const customers = customersSnap.docs.map(d => ({ id: d.id, ...d.data() }));
 
         const completedOrders = orders.filter(o => o.status === 'Completed');
-        const totalSales = completedOrders.reduce((sum, o) => sum + (o.grandTotal || o.amount || 0), 0) + 45670;
-        const totalOrders = orders.length + 120;
+        const totalSales = completedOrders.reduce((sum, o) => sum + (o.grandTotal || o.amount || 0), 0);
+        const totalOrders = orders.length;
         const averageOrderValue = totalOrders > 0 ? Math.round(totalSales / totalOrders) : 0;
-        const totalCustomers = customers.length + 80;
+        const totalCustomers = customers.length;
         const activeTablesCount = tables.filter(t => t.status === 'Occupied').length;
 
         return {

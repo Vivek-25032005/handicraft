@@ -29,23 +29,17 @@ ChartJS.register(
 export default function Dashboard() {
   const navigate = useNavigate();
   const [stats, setStats] = useState({
-    totalSales: 45670,
-    totalOrders: 127,
-    activeTablesCount: 12,
-    totalTables: 30,
-    averageOrderValue: 359,
-    totalCustomers: 86
+    totalSales: 0,
+    totalOrders: 0,
+    activeTablesCount: 0,
+    totalTables: 0,
+    averageOrderValue: 0,
+    totalCustomers: 0
   });
   const [recentOrders, setRecentOrders] = useState([]);
   const [pendingOrdersCount, setPendingOrdersCount] = useState(0);
-  const [hourlySalesData, setHourlySalesData] = useState([2000, 5000, 3500, 8500, 4800, 8800]);
-  const [bestSellers, setBestSellers] = useState([
-    { name: 'Margherita Pizza', sales: 32, emoji: '🍕' },
-    { name: 'Chicken Burger', sales: 28, emoji: '🍔' },
-    { name: 'Veg Pasta', sales: 21, emoji: '🍝' },
-    { name: 'Cold Coffee', sales: 18, emoji: '🧋' },
-    { name: 'French Fries', sales: 15, emoji: '🍟' },
-  ]);
+  const [hourlySalesData, setHourlySalesData] = useState([0, 0, 0, 0, 0, 0]);
+  const [bestSellers, setBestSellers] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -182,10 +176,9 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-5">
         {/* Total Sales */}
         <div className="rms-card-premium p-5 border-l-4 border-l-amber-500 bg-white border border-gray-100/50 shadow-sm rounded-3xl flex items-center justify-between select-none transform hover:-translate-y-1 hover:shadow-lg transition-all duration-300">
-          <div className="flex flex-col space-y-1.5">
+          <div className="flex flex-col space-y-1.5 justify-center">
             <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Total Sales</span>
             <h3 className="text-xl font-black text-slate-900 leading-none">₹ {stats.totalSales.toLocaleString('en-IN')}</h3>
-            <span className="text-[10px] font-extrabold text-emerald-500 flex items-center gap-0.5 mt-1">↑ 12.5% <span className="text-[9px] text-slate-400 font-medium font-sans lowercase">vs yesterday</span></span>
           </div>
           <div className="w-11 h-11 flex items-center justify-center rounded-xl text-lg shadow-sm border border-amber-100 bg-amber-50 text-amber-600 shrink-0">
             💰
@@ -194,10 +187,9 @@ export default function Dashboard() {
         
         {/* Total Orders */}
         <div className="rms-card-premium p-5 border-l-4 border-l-indigo-500 bg-white border border-gray-100/50 shadow-sm rounded-3xl flex items-center justify-between select-none transform hover:-translate-y-1 hover:shadow-lg transition-all duration-300">
-          <div className="flex flex-col space-y-1.5">
+          <div className="flex flex-col space-y-1.5 justify-center">
             <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Total Orders</span>
             <h3 className="text-xl font-black text-slate-900 leading-none">{stats.totalOrders}</h3>
-            <span className="text-[10px] font-extrabold text-emerald-500 flex items-center gap-0.5 mt-1">↑ 8.6% <span className="text-[9px] text-slate-400 font-medium font-sans lowercase">vs yesterday</span></span>
           </div>
           <div className="w-11 h-11 flex items-center justify-center rounded-xl text-lg shadow-sm border border-indigo-100 bg-indigo-50 text-indigo-600 shrink-0">
             🛒
@@ -274,33 +266,37 @@ export default function Dashboard() {
           </div>
           
           <div className="space-y-3.5 flex-1 flex flex-col justify-center select-none">
-            {bestSellers.map((item, idx) => {
-              const maxSales = Math.max(...bestSellers.map(s => s.sales), 1);
-              const pctWidth = (item.sales / maxSales) * 100;
-              const medals = ['🥇', '🥈', '🥉'];
-              
-              return (
-                <div key={idx} className="flex items-center justify-between text-sm pb-2 border-b border-slate-50 last:border-0 last:pb-0 hover:bg-slate-50/20 rounded-xl px-1.5 py-1 transition-all">
-                  <div className="flex items-center gap-3.5 flex-1 pr-4">
-                    {idx < 3 ? (
-                      <span className="text-base select-none w-5 h-5 flex items-center justify-center shrink-0">{medals[idx]}</span>
-                    ) : (
-                      <span className="text-[10px] font-black text-gray-400 w-5 h-5 border border-gray-100 bg-gray-50 rounded-lg flex items-center justify-center shrink-0">{idx + 1}</span>
-                    )}
-                    <div className="flex flex-col flex-1">
-                      <span className="font-extrabold text-slate-700 leading-tight text-xs">{item.name}</span>
-                      <div className="w-full bg-gray-100 h-1 rounded-full overflow-hidden mt-1.5 border border-gray-50 shadow-inner">
-                        <div 
-                          className="bg-gradient-to-r from-[#d4af37] to-[#f97316] h-full rounded-full transition-all duration-500" 
-                          style={{ width: `${pctWidth}%` }}
-                        ></div>
+            {bestSellers.length === 0 ? (
+              <span className="text-xs text-gray-400 text-center font-bold uppercase tracking-wider">No sales recorded yet</span>
+            ) : (
+              bestSellers.map((item, idx) => {
+                const maxSales = Math.max(...bestSellers.map(s => s.sales), 1);
+                const pctWidth = (item.sales / maxSales) * 100;
+                const medals = ['🥇', '🥈', '🥉'];
+                
+                return (
+                  <div key={idx} className="flex items-center justify-between text-sm pb-2 border-b border-slate-50 last:border-0 last:pb-0 hover:bg-slate-50/20 rounded-xl px-1.5 py-1 transition-all">
+                    <div className="flex items-center gap-3.5 flex-1 pr-4">
+                      {idx < 3 ? (
+                        <span className="text-base select-none w-5 h-5 flex items-center justify-center shrink-0">{medals[idx]}</span>
+                      ) : (
+                        <span className="text-[10px] font-black text-gray-400 w-5 h-5 border border-gray-100 bg-gray-50 rounded-lg flex items-center justify-center shrink-0">{idx + 1}</span>
+                      )}
+                      <div className="flex flex-col flex-1">
+                        <span className="font-extrabold text-slate-700 leading-tight text-xs">{item.name}</span>
+                        <div className="w-full bg-gray-100 h-1 rounded-full overflow-hidden mt-1.5 border border-gray-50 shadow-inner">
+                          <div 
+                            className="bg-gradient-to-r from-[#d4af37] to-[#f97316] h-full rounded-full transition-all duration-500" 
+                            style={{ width: `${pctWidth}%` }}
+                          ></div>
+                        </div>
                       </div>
                     </div>
+                    <span className="text-xs font-black text-slate-400 shrink-0">{item.sales} sold</span>
                   </div>
-                  <span className="text-xs font-black text-slate-400 shrink-0">{item.sales} sold</span>
-                </div>
-              );
-            })}
+                );
+              })
+            )}
           </div>
         </div>
       </div>

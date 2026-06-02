@@ -36,6 +36,19 @@ export default function OrdersManagement() {
     }
   };
 
+  // Delete order permanently
+  const handleDeleteOrder = async (id) => {
+    if (window.confirm('Are you sure you want to permanently delete this order? This action cannot be undone.')) {
+      try {
+        await ordersService.deleteOrder(id);
+        loadOrders();
+      } catch (err) {
+        console.error("Failed to delete order", err);
+        alert("Failed to delete order. Please try again.");
+      }
+    }
+  };
+
   // Status Badge Class styles
   const getStatusBadgeClass = (status) => {
     switch (status) {
@@ -217,6 +230,14 @@ export default function OrdersManagement() {
                         className="px-3 py-1.5 border border-red-100 bg-red-50/30 hover:bg-red-50 text-red-500 text-[11px] font-bold rounded-xl transition-colors cursor-pointer"
                       >
                         Cancel
+                      </button>
+                    )}
+                    {(order.status === 'Completed' || order.status === 'Cancelled') && (
+                      <button 
+                        onClick={() => handleDeleteOrder(order.id)}
+                        className="flex-1 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold rounded-xl transition-colors border border-rose-100 text-center cursor-pointer uppercase tracking-wider flex items-center justify-center gap-1"
+                      >
+                        🗑️ Delete Order
                       </button>
                     )}
                   </div>
