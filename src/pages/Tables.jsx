@@ -10,6 +10,8 @@ export default function TableManagement() {
     const [qrValue, setQrValue] = useState('Table 1');
     const [qrMode, setQrMode] = useState('order'); // 'order' or 'view'
     const [loading, setLoading] = useState(true);
+    const [isDownloadingAll, setIsDownloadingAll] = useState(false);
+    const [downloadProgress, setDownloadProgress] = useState('');
 
     // Add Table Form State
     const [newTable, setNewTable] = useState({
@@ -326,6 +328,54 @@ export default function TableManagement() {
         setQrValue(selectedTable);
     };
 
+    const handleDownloadAllQRs = async () => {
+        if (tables.length === 0) {
+            alert("No tables available to download QR codes.");
+            return;
+        }
+
+        setIsDownloadingAll(true);
+        let successCount = 0;
+
+        try {
+            for (let i = 0; i < tables.length; i++) {
+                const t = tables[i];
+                setDownloadProgress(`Downloading ${i + 1}/${tables.length} (${t.name})...`);
+
+                const url = qrMode === 'view'
+                    ? `${window.location.origin}/customer-menu?table=${encodeURIComponent(t.name)}&mode=view`
+                    : `${window.location.origin}/customer-menu?table=${encodeURIComponent(t.name)}`;
+                
+                const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=600x600&color=c5a059&bgcolor=151515&data=${encodeURIComponent(url)}`;
+                
+                const response = await fetch(qrImageUrl);
+                if (!response.ok) throw new Error(`Failed to fetch QR code for ${t.name}`);
+                
+                const blob = await response.blob();
+                const blobUrl = window.URL.createObjectURL(blob);
+                
+                const a = document.createElement('a');
+                a.href = blobUrl;
+                a.download = `${t.name}_QR.png`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                window.URL.revokeObjectURL(blobUrl);
+                
+                successCount++;
+                // Small delay to prevent browser download throttling
+                await new Promise(resolve => setTimeout(resolve, 300));
+            }
+            alert(`✓ Downloaded ${successCount} of ${tables.length} QR codes successfully!`);
+        } catch (err) {
+            console.error("Error downloading QR codes", err);
+            alert(`Error during download: ${err.message}`);
+        } finally {
+            setIsDownloadingAll(false);
+            setDownloadProgress('');
+        }
+    };
+
     const qrUrl = qrMode === 'view'
         ? `${window.location.origin}/customer-menu?table=${encodeURIComponent(qrValue)}&mode=view`
         : `${window.location.origin}/customer-menu?table=${encodeURIComponent(qrValue)}`;
@@ -548,18 +598,35 @@ export default function TableManagement() {
                                     {/* Nice action buttons */}
                                     <div className="flex gap-3 pt-2">
                                         <button
-                                            onClick={() => window.open(`https://api.qrserver.com/v1/create-qr-code/?size=600x600&data=${encodeURIComponent(qrUrl)}`, '_blank')}
+                                            onClick={() => window.open(`https://api.qrserver.com/v1/create-qr-code/?size=600x600&color=c5a059&bgcolor=151515&data=${encodeURIComponent(qrUrl)}`, '_blank')}
                                             className="flex-1 py-3 bg-slate-800 hover:bg-slate-900 text-white text-xs font-black rounded-xl uppercase tracking-wider transition-all select-none cursor-pointer shadow-sm text-center"
                                         >
                                             📥 Open QR Code
                                         </button>
                                         <button
-                                            onClick={() => window.open(`https://api.qrserver.com/v1/create-qr-code/?size=600x600&data=${encodeURIComponent(qrUrl)}`, '_blank')}
+                                            onClick={() => window.open(`https://api.qrserver.com/v1/create-qr-code/?size=600x600&color=c5a059&bgcolor=151515&data=${encodeURIComponent(qrUrl)}`, '_blank')}
                                             className="flex-1 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-black rounded-xl uppercase tracking-wider transition-all select-none cursor-pointer border border-slate-200 shadow-sm text-center"
                                         >
                                             🖨️ Print Ticket
                                         </button>
                                     </div>
+
+                                    {/* Download All QR Codes */}
+                                    <button
+                                        type="button"
+                                        onClick={handleDownloadAllQRs}
+                                        disabled={isDownloadingAll || tables.length === 0}
+                                        className={`w-full mt-2 py-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black rounded-xl shadow-md transition-all active:scale-95 uppercase tracking-wider cursor-pointer text-center flex items-center justify-center gap-2 disabled:opacity-50 select-none`}
+                                    >
+                                        {isDownloadingAll ? (
+                                            <>
+                                                <span className="animate-spin inline-block w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full"></span>
+                                                {downloadProgress}
+                                            </>
+                                        ) : (
+                                            <>📥 Download All ({tables.length}) QR Codes</>
+                                        )}
+                                    </button>
                                 </div>
                             </div>
 
@@ -568,10 +635,10 @@ export default function TableManagement() {
 
                             {/* ── RIGHT COLUMN: GENERATED QR DISPLAY ── */}
                             <div className="w-full md:w-80 bg-slate-50 border border-slate-100 rounded-2xl p-6 flex flex-col items-center justify-center gap-4 shadow-inner flex-shrink-0 select-none">
-                                <div className="w-56 h-56 bg-white flex items-center justify-center overflow-hidden rounded-2xl border-2 border-slate-100 shadow-sm p-4 relative group">
+                                <div className="w-56 h-56 bg-[#151515] flex items-center justify-center overflow-hidden rounded-2xl border-2 border-[#c5a059] shadow-lg shadow-black/20 p-4 relative group">
                                     {/* Live QR Code image via dynamic text parameters */}
                                     <img
-                                        src={`https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(qrUrl)}`}
+                                        src={`https://api.qrserver.com/v1/create-qr-code/?size=300x300&color=c5a059&bgcolor=151515&data=${encodeURIComponent(qrUrl)}`}
                                         alt="Table QR Code"
                                         className="w-48 h-48 object-contain transition-transform duration-300 group-hover:scale-105"
                                     />
