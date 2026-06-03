@@ -24,6 +24,7 @@ export default function POSBilling() {
     const [instructions, setInstructions] = useState('');
     const [loading, setLoading] = useState(true);
     const [originalOrderId, setOriginalOrderId] = useState(null);
+    const [settings, setSettings] = useState(null);
 
     // Premium Customer Loyalty Program States
     const [customerPhone, setCustomerPhone] = useState('');
@@ -138,6 +139,7 @@ export default function POSBilling() {
                 // Fetch active promo codes and loyalty configurations from settings
                 const settingsData = await settingsService.getSettings();
                 if (settingsData) {
+                    setSettings(settingsData);
                     if (settingsData.discounts) {
                         setDiscountsList(settingsData.discounts);
                     }
@@ -297,7 +299,9 @@ export default function POSBilling() {
     // Calculation Logic
     const subtotal = cart.reduce((acc, item) => acc + item.price * item.quantity, 0);
     const discount = getDiscountAmount();
-    const gst = Math.round((subtotal - discount > 0 ? subtotal - discount : 0) * 0.05); // 5% GST
+    const includeGST = settings?.includeGST ?? true;
+    const gstPercentage = includeGST ? ((settings?.gstPercentage !== undefined && settings?.gstPercentage !== null && settings?.gstPercentage !== '') ? parseFloat(settings.gstPercentage) : 5) : 0;
+    const gst = Math.round((subtotal - discount > 0 ? subtotal - discount : 0) * (gstPercentage / 100));
     const grandTotal = subtotal - discount + gst > 0 ? subtotal - discount + gst : 0;
 
     // Filter Logic (Category + Search)
@@ -328,13 +332,14 @@ export default function POSBilling() {
             let billId = null;
             let timeVal = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
 
+            let finalOrderNum = '';
             if (originalOrderId) {
                 // Update the existing active KOT customer order to Completed
                 await ordersService.updateOrderStatus(originalOrderId, 'Completed');
                 // Resolve table details dynamically
                 const matchedTable = selectedTable !== 'Takeaway' ? tables.find(t => t.name.toLowerCase() === selectedTable.toLowerCase()) : null;
                 // Patch the database with final billing and item list adjustments if cashier edited them
-                await ordersService.updateOrderDetails(originalOrderId, {
+                const finalOrder = await ordersService.updateOrderDetails(originalOrderId, {
                     paymentMethod: paymentMode,
                     discountAmount: discount,
                     subTotal: subtotal,
@@ -350,13 +355,14 @@ export default function POSBilling() {
                     takenBy: 'Staff'
                 });
                 billId = originalOrderId;
+                finalOrderNum = finalOrder.orderNumber || orderToBill?.orderNumber || '';
             } else {
                 // For direct walk-in immediate checkout, place a pending order and patch it to completed with exact discount, tax, subtotal and grandTotal values.
                 const placedOrder = await ordersService.placeOrder({
                     ...orderData,
                     amount: subtotal
                 });
-                await ordersService.updateOrderDetails(placedOrder.id, {
+                const finalOrder = await ordersService.updateOrderDetails(placedOrder.id, {
                     status: 'Completed',
                     type: 'Completed',
                     paymentMethod: paymentMode,
@@ -368,6 +374,7 @@ export default function POSBilling() {
                 });
                 billId = placedOrder.id;
                 timeVal = placedOrder.time;
+                finalOrderNum = finalOrder.orderNumber || placedOrder.orderNumber || '';
             }
 
             // Loyalty points calculations
@@ -405,11 +412,11 @@ export default function POSBilling() {
             
             // Sync receipt parameters inside localStorage so Receipt.jsx renders it
             const receiptPayload = {
-                restaurantName: 'Tasty Bites Restaurant',
-                address: '123, Food Street, City, Country',
-                phone: '+91 9876543210',
-                gstin: '27ABCDE1234F1Z5',
-                billNo: billId,
+                restaurantName: settings?.restaurantName || 'Tasty Bites Restaurant',
+                address: settings?.address || '123, Food Street, City, Country',
+                phone: settings?.phoneNumber || '+91 9876543210',
+                gstin: settings?.gstNumber || '27ABCDE1234F1Z5',
+                billNo: (finalOrderNum || '').replace(/[^0-9]/g, '') || billId,
                 table: selectedTable,
                 date: new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
                 time: timeVal,
@@ -423,6 +430,9 @@ export default function POSBilling() {
                 discount,
                 gst,
                 grandTotal,
+                includeGST,
+                showTaxSummary: settings?.showTaxSummary ?? true,
+                gstPercentage,
                 pointsRedeemed: redeemedItem ? redeemedItem.price : 0,
                 pointsRedeemedItemName: redeemedItem ? redeemedItem.name : null,
                 customerPhone: customerPhone && customerPhone.trim().length >= 4 ? customerPhone.trim() : null,
@@ -924,10 +934,12 @@ export default function POSBilling() {
                                 )}
                             </div>
 
-                            <div className="flex justify-between text-sm font-medium text-gray-500">
-                                <span>GST (5%)</span>
-                                <span className="font-bold text-gray-700">₹{gst}</span>
-                            </div>
+                            {(settings?.includeGST ?? true) && gstPercentage > 0 && (
+                                <div className="flex justify-between text-sm font-medium text-gray-500">
+                                    <span>GST ({gstPercentage}%)</span>
+                                    <span className="font-bold text-gray-700">₹{gst}</span>
+                                </div>
+                            )}
 
                             <div className="border-t border-dashed border-gray-200 pt-3 flex justify-between items-center">
                                 <span className="text-sm font-bold text-gray-800">Grand Total</span>

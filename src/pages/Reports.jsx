@@ -1,41 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { reportsService, ordersService, settingsService, menuService } from '../services/api';
+import { reportsService, ordersService, settingsService, menuService, customersService } from '../services/api';
 
-const BEST_SELLING_ITEMS = [
-    { name: 'Margherita Pizza', quantity: 32, revenue: '₹ 8,000', image: 'https://images.unsplash.com/photo-1604382354936-07c5d9983bd3?w=100&auto=format&fit=crop&q=80' },
-    { name: 'Chicken Burger', quantity: 28, revenue: '₹ 5,040', image: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=100&auto=format&fit=crop&q=80' },
-    { name: 'Veg Pasta', quantity: 21, revenue: '₹ 4,620', image: 'https://images.unsplash.com/photo-1621996346565-e3bb646459a6?w=100&auto=format&fit=crop&q=80' },
-    { name: 'Cold Coffee', quantity: 18, revenue: '₹ 2,160', image: 'https://images.unsplash.com/photo-1517701604599-bb29b565090c?w=100&auto=format&fit=crop&q=80' },
-    { name: 'French Fries', quantity: 15, revenue: '₹ 1,500', image: 'https://images.unsplash.com/photo-1573080496219-bb080dd4f877?w=100&auto=format&fit=crop&q=80' },
-];
 
-const CHART_DATA_BY_FILTER = {
-    Today: [
-        { label: '12 AM', value: 2000 },
-        { label: '04 AM', value: 5000 },
-        { label: '08 AM', value: 3500 },
-        { label: '12 PM', value: 8500 },
-        { label: '04 PM', value: 4800 },
-        { label: '08 PM', value: 8800 },
-    ],
-    Weekly: [
-        { label: 'Mon', value: 28000 },
-        { label: 'Tue', value: 32000 },
-        { label: 'Wed', value: 30000 },
-        { label: 'Thu', value: 45000 },
-        { label: 'Fri', value: 38000 },
-        { label: 'Sat', value: 55000 },
-        { label: 'Sun', value: 62000 },
-    ],
-    Monthly: [
-        { label: 'Jan', value: 120000 },
-        { label: 'Feb', value: 145000 },
-        { label: 'Mar', value: 130000 },
-        { label: 'Apr', value: 185000 },
-        { label: 'May', value: 160000 },
-        { label: 'Jun', value: 210000 },
-    ]
-};
 
 const getSeededRandom = (seedStr) => {
     let hash = 0;
@@ -72,11 +38,28 @@ const formatCurrency = (val) => {
     return `₹ ${val}`;
 };
 
+const getTodayDateString = () => {
+    const today = new Date();
+    const yyyy = today.getFullYear();
+    const mm = String(today.getMonth() + 1).padStart(2, '0');
+    const dd = String(today.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+};
+
+const getDaysAgoDateString = (days) => {
+    const today = new Date();
+    today.setDate(today.getDate() - days);
+    const yyyy = today.getFullYear();
+    const mm = String(today.getMonth() + 1).padStart(2, '0');
+    const dd = String(today.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+};
+
 export default function ReportsAnalytics() {
     const [timeFilter, setTimeFilter] = useState('Today');
-    const [datePicker, setDatePicker] = useState('2026-05-29');
-    const [startDate, setStartDate] = useState('2026-05-22');
-    const [endDate, setEndDate] = useState('2026-05-29');
+    const [datePicker, setDatePicker] = useState(getTodayDateString());
+    const [startDate, setStartDate] = useState(getDaysAgoDateString(7));
+    const [endDate, setEndDate] = useState(getTodayDateString());
     const [hoveredIndex, setHoveredIndex] = useState(null);
     
     // New states for flexible N-day report extraction
@@ -97,31 +80,31 @@ export default function ReportsAnalytics() {
     });
     
     // Premium Additions for Tax & GST Report
-    const [activeTab, setActiveTab] = useState('sales'); // 'sales' or 'tax'
+    const [activeTab, setActiveTab] = useState('sales'); // 'sales', 'tax', or 'customer_report'
     const [allOrders, setAllOrders] = useState([]);
     const [settings, setSettings] = useState(null);
     const [serviceChargeRate, setServiceChargeRate] = useState(5); // Default to 5% Service Charge
     const [taxPage, setTaxPage] = useState(1);
     const [taxItemsPerPage] = useState(8);
     const [loading, setLoading] = useState(true);
-    const [bestSellingItems, setBestSellingItems] = useState([
-        { name: 'Margherita Pizza', quantity: 32, revenue: '₹ 8,000', image: 'https://images.unsplash.com/photo-1604382354936-07c5d9983bd3?w=100&auto=format&fit=crop&q=80' },
-        { name: 'Chicken Burger', quantity: 28, revenue: '₹ 5,040', image: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=100&auto=format&fit=crop&q=80' },
-        { name: 'Veg Pasta', quantity: 21, revenue: '₹ 4,620', image: 'https://images.unsplash.com/photo-1621996346565-e3bb646459a6?w=100&auto=format&fit=crop&q=80' },
-        { name: 'Cold Coffee', quantity: 18, revenue: '₹ 2,160', image: 'https://images.unsplash.com/photo-1517701604599-bb29b565090c?w=100&auto=format&fit=crop&q=80' },
-        { name: 'French Fries', quantity: 15, revenue: '₹ 1,500', image: 'https://images.unsplash.com/photo-1573080496219-bb080dd4f877?w=100&auto=format&fit=crop&q=80' },
-    ]);
+    const [customers, setCustomers] = useState([]);
+    const [selectedCustomerId, setSelectedCustomerId] = useState('');
+    const [customerStartDate, setCustomerStartDate] = useState(getDaysAgoDateString(30));
+    const [customerEndDate, setCustomerEndDate] = useState(getTodayDateString());
+    const [bestSellingItems, setBestSellingItems] = useState([]);
 
     useEffect(() => {
         async function loadReports() {
             try {
-                const [statsData, ordersData, settingsData, menuItemsData] = await Promise.all([
+                const [statsData, ordersData, settingsData, menuItemsData, customersData] = await Promise.all([
                     reportsService.getSummaryStats(),
                     ordersService.getOrders(),
                     settingsService.getSettings().catch(() => null),
-                    menuService.getMenuItems().catch(() => [])
+                    menuService.getMenuItems().catch(() => []),
+                    customersService.getCustomers().catch(() => [])
                 ]);
                 setStats(statsData);
+                setCustomers(customersData || []);
                 // Keep only completed orders for CA-ready tax report
                 const completed = (ordersData || []).filter(o => o.status === 'Completed');
                 setAllOrders(completed);
@@ -341,6 +324,48 @@ export default function ReportsAnalytics() {
 
     const activeData = getDynamicChartDataPoints();
 
+    const getPaymentBreakdown = () => {
+        let cashVal = 0;
+        let upiVal = 0;
+        let cardVal = 0;
+        let totalVal = 0;
+
+        filteredReportOrders.forEach(o => {
+            const val = o.grandTotal || o.amount || 0;
+            const method = String(o.paymentMethod || 'Cash').trim().toLowerCase();
+            if (method.includes('cash')) {
+                cashVal += val;
+            } else if (method.includes('upi') || method.includes('gpay') || method.includes('phonepe') || method.includes('paytm')) {
+                upiVal += val;
+            } else if (method.includes('card') || method.includes('credit') || method.includes('debit')) {
+                cardVal += val;
+            } else {
+                cashVal += val;
+            }
+            totalVal += val;
+        });
+
+        if (totalVal === 0) {
+            return {
+                cash: { pct: 0, val: 0 },
+                upi: { pct: 0, val: 0 },
+                card: { pct: 0, val: 0 }
+            };
+        }
+
+        const cashPct = Math.round((cashVal / totalVal) * 100);
+        const upiPct = Math.round((upiVal / totalVal) * 100);
+        const cardPct = Math.max(0, 100 - cashPct - upiPct); // ensure sum is 100
+
+        return {
+            cash: { pct: cashPct, val: Math.round(cashVal) },
+            upi: { pct: upiPct, val: Math.round(upiVal) },
+            card: { pct: cardPct, val: Math.round(cardVal) }
+        };
+    };
+
+    const paymentBreakdown = getPaymentBreakdown();
+
     const maxVal = Math.max(...activeData.map(d => d.value), 1000) * 1.15;
 
     const svgWidth = 600;
@@ -478,7 +503,7 @@ export default function ReportsAnalytics() {
     });
 
     // Calculate aggregates
-    const gstPct = parseFloat(settings?.gstPercentage || 5);
+    const gstPct = (settings?.includeGST !== false) ? ((settings?.gstPercentage !== undefined && settings?.gstPercentage !== null && settings?.gstPercentage !== '') ? parseFloat(settings.gstPercentage) : 5) : 0;
     const gstNumber = settings?.gstNumber || '22AAAAA0000A1Z5';
     const restaurantName = settings?.restaurantName || 'Tasty Bites Restaurant';
 
@@ -784,6 +809,18 @@ export default function ReportsAnalytics() {
                             }`}
                         >
                             💼 Tax & GST Report (CA-Ready)
+                        </button>
+                        <button
+                            onClick={() => {
+                                setActiveTab('customer_report');
+                            }}
+                            className={`px-4 py-2 text-xs font-bold rounded-lg transition-all duration-200 ${
+                                activeTab === 'customer_report'
+                                    ? 'bg-[#f97316] text-white shadow-sm'
+                                    : 'text-gray-500 hover:text-gray-800 hover:bg-gray-50'
+                            }`}
+                        >
+                            👥 Customers Report
                         </button>
                     </div>
                 </div>
@@ -1293,53 +1330,61 @@ export default function ReportsAnalytics() {
                                         {/* Background Track Circle */}
                                         <circle cx="50" cy="50" r="36" fill="transparent" stroke="#f8fafc" strokeWidth="8.5" />
                                         
-                                        {/* Cash Segment (60%): Dasharray length = 0.60 * 226.195 = 135.717 */}
-                                        <circle
-                                            cx="50"
-                                            cy="50"
-                                            r="36"
-                                            fill="transparent"
-                                            stroke="#d4af37" /* Themed Gold */
-                                            strokeWidth="9"
-                                            strokeDasharray="135.717 226.195"
-                                            strokeDashoffset="0"
-                                            strokeLinecap="round"
-                                            className="transition-all duration-300 hover:stroke-[11px] cursor-pointer"
-                                        />
+                                        {/* Cash Segment */}
+                                        {paymentBreakdown.cash.pct > 0 && (
+                                            <circle
+                                                cx="50"
+                                                cy="50"
+                                                r="36"
+                                                fill="transparent"
+                                                stroke="#d4af37" /* Themed Gold */
+                                                strokeWidth="9"
+                                                strokeDasharray={`${(paymentBreakdown.cash.pct / 100) * 226.195} 226.195`}
+                                                strokeDashoffset="0"
+                                                strokeLinecap="round"
+                                                className="transition-all duration-300 hover:stroke-[11px] cursor-pointer"
+                                            />
+                                        )}
                                         
-                                        {/* UPI Segment (30%): Dasharray length = 0.30 * 226.195 = 67.858, offset = -135.717 */}
-                                        <circle
-                                            cx="50"
-                                            cy="50"
-                                            r="36"
-                                            fill="transparent"
-                                            stroke="#6366f1" /* Indigo */
-                                            strokeWidth="9"
-                                            strokeDasharray="67.858 226.195"
-                                            strokeDashoffset="-135.717"
-                                            strokeLinecap="round"
-                                            className="transition-all duration-300 hover:stroke-[11px] cursor-pointer"
-                                        />
+                                        {/* UPI Segment */}
+                                        {paymentBreakdown.upi.pct > 0 && (
+                                            <circle
+                                                cx="50"
+                                                cy="50"
+                                                r="36"
+                                                fill="transparent"
+                                                stroke="#6366f1" /* Indigo */
+                                                strokeWidth="9"
+                                                strokeDasharray={`${(paymentBreakdown.upi.pct / 100) * 226.195} 226.195`}
+                                                strokeDashoffset={`-${(paymentBreakdown.cash.pct / 100) * 226.195}`}
+                                                strokeLinecap="round"
+                                                className="transition-all duration-300 hover:stroke-[11px] cursor-pointer"
+                                            />
+                                        )}
                                         
-                                        {/* Card Segment (10%): Dasharray length = 0.10 * 226.195 = 22.619, offset = -203.575 */}
-                                        <circle
-                                            cx="50"
-                                            cy="50"
-                                            r="36"
-                                            fill="transparent"
-                                            stroke="#10b981" /* Emerald */
-                                            strokeWidth="9"
-                                            strokeDasharray="22.619 226.195"
-                                            strokeDashoffset="-203.575"
-                                            strokeLinecap="round"
-                                            className="transition-all duration-300 hover:stroke-[11px] cursor-pointer"
-                                        />
+                                        {/* Card Segment */}
+                                        {paymentBreakdown.card.pct > 0 && (
+                                            <circle
+                                                cx="50"
+                                                cy="50"
+                                                r="36"
+                                                fill="transparent"
+                                                stroke="#10b981" /* Emerald */
+                                                strokeWidth="9"
+                                                strokeDasharray={`${(paymentBreakdown.card.pct / 100) * 226.195} 226.195`}
+                                                strokeDashoffset={`-${((paymentBreakdown.cash.pct + paymentBreakdown.upi.pct) / 100) * 226.195}`}
+                                                strokeLinecap="round"
+                                                className="transition-all duration-300 hover:stroke-[11px] cursor-pointer"
+                                            />
+                                        )}
                                     </svg>
                                     
                                     {/* Central Donut Text */}
                                     <div className="absolute flex flex-col items-center justify-center text-center pointer-events-none select-none">
                                         <span className="text-[8px] font-black text-gray-400 uppercase tracking-widest leading-none">Share</span>
-                                        <span className="text-[11px] font-black text-slate-700 mt-0.5">Methods</span>
+                                        <span className="text-[11px] font-black text-slate-700 mt-0.5">
+                                            {currentStats.totalSales > 0 ? 'Methods' : 'No Sales'}
+                                        </span>
                                     </div>
                                 </div>
 
@@ -1348,23 +1393,23 @@ export default function ReportsAnalytics() {
                                     <div className="flex items-center justify-between text-xs font-bold text-gray-600 pb-1.5 border-b border-gray-50">
                                         <div className="flex items-center gap-2">
                                             <span className="w-2.5 h-2.5 rounded-full bg-[#d4af37] inline-block shadow-sm"></span>
-                                            <span>Cash (60%)</span>
+                                            <span>Cash ({paymentBreakdown.cash.pct}%)</span>
                                         </div>
-                                        <span className="text-gray-900 font-extrabold">₹ {Math.round(currentStats.totalSales * 0.60).toLocaleString('en-IN')}</span>
+                                        <span className="text-gray-900 font-extrabold">₹ {paymentBreakdown.cash.val.toLocaleString('en-IN')}</span>
                                     </div>
                                     <div className="flex items-center justify-between text-xs font-bold text-gray-600 pb-1.5 border-b border-gray-50">
                                         <div className="flex items-center gap-2">
                                             <span className="w-2.5 h-2.5 rounded-full bg-[#6366f1] inline-block shadow-sm"></span>
-                                            <span>UPI (30%)</span>
+                                            <span>UPI ({paymentBreakdown.upi.pct}%)</span>
                                         </div>
-                                        <span className="text-gray-900 font-extrabold">₹ {Math.round(currentStats.totalSales * 0.30).toLocaleString('en-IN')}</span>
+                                        <span className="text-gray-900 font-extrabold">₹ {paymentBreakdown.upi.val.toLocaleString('en-IN')}</span>
                                     </div>
                                     <div className="flex items-center justify-between text-xs font-bold text-gray-600">
                                         <div className="flex items-center gap-2">
                                             <span className="w-2.5 h-2.5 rounded-full bg-[#10b981] inline-block shadow-sm"></span>
-                                            <span>Card (10%)</span>
+                                            <span>Card ({paymentBreakdown.card.pct}%)</span>
                                         </div>
-                                        <span className="text-gray-900 font-extrabold">₹ {Math.round(currentStats.totalSales * 0.10).toLocaleString('en-IN')}</span>
+                                        <span className="text-gray-900 font-extrabold">₹ {paymentBreakdown.card.val.toLocaleString('en-IN')}</span>
                                     </div>
                                 </div>
                             </div>
@@ -1679,6 +1724,195 @@ export default function ReportsAnalytics() {
                     </div>
                 </div>
             )}
+
+            {/* ============================================================== */}
+            {/* TAB CONTENT: 3. CUSTOMERS REPORT                               */}
+            {/* ============================================================== */}
+            {activeTab === 'customer_report' && (() => {
+                const selectedCustomer = customers.find(c => String(c.id) === String(selectedCustomerId));
+                
+                const customerOrders = allOrders.filter(order => {
+                    if (!selectedCustomer) return false;
+                    
+                    // Match customer name or phone
+                    const isMatch = (order.customerPhone && String(order.customerPhone) === String(selectedCustomer.phone)) ||
+                                    (order.customerName && order.customerName.toLowerCase() === selectedCustomer.name.toLowerCase());
+                    if (!isMatch) return false;
+                    
+                    // Match date range
+                    if (!order.placedAt) return false;
+                    const orderDate = new Date(order.placedAt);
+                    const start = new Date(customerStartDate + 'T00:00:00');
+                    const end = new Date(customerEndDate + 'T23:59:59');
+                    return orderDate >= start && orderDate <= end;
+                });
+
+                // Calculate totals
+                const customerTotals = customerOrders.reduce((totals, order) => {
+                    totals.ordersCount += 1;
+                    totals.totalSpend += order.grandTotal || 0;
+                    totals.subTotal += order.subTotal || 0;
+                    totals.discount += order.discountAmount || 0;
+                    totals.tax += order.taxAmount || 0;
+                    return totals;
+                }, { ordersCount: 0, totalSpend: 0, subTotal: 0, discount: 0, tax: 0 });
+
+                const customerAvgOrder = customerTotals.ordersCount > 0 ? (customerTotals.totalSpend / customerTotals.ordersCount) : 0;
+
+                return (
+                    <div className="space-y-6 animate-fade-in">
+                        {/* CUSTOMER SELECT AND DATE RANGE PANEL */}
+                        <div className="bg-white border border-gray-100 rounded-3xl p-6 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-5 select-none">
+                            <div className="flex-1 grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <div className="flex flex-col space-y-1.5">
+                                    <label className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Select Customer</label>
+                                    <select
+                                        value={selectedCustomerId}
+                                        onChange={(e) => setSelectedCustomerId(e.target.value)}
+                                        className="px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-bold text-gray-700 focus:outline-none focus:ring-2 focus:ring-[#f97316]/20 cursor-pointer shadow-sm"
+                                    >
+                                        <option value="">-- Choose Customer --</option>
+                                        {customers.map(c => (
+                                            <option key={c.id} value={c.id}>{c.name} ({c.phone})</option>
+                                        ))}
+                                    </select>
+                                </div>
+                                <div className="flex flex-col space-y-1.5">
+                                    <label className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">From Date</label>
+                                    <input
+                                        type="date"
+                                        value={customerStartDate}
+                                        onChange={(e) => setCustomerStartDate(e.target.value)}
+                                        className="px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-bold text-gray-700 focus:outline-none focus:ring-2 focus:ring-[#f97316]/20 cursor-pointer shadow-sm"
+                                    />
+                                </div>
+                                <div className="flex flex-col space-y-1.5">
+                                    <label className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">To Date</label>
+                                    <input
+                                        type="date"
+                                        value={customerEndDate}
+                                        onChange={(e) => setCustomerEndDate(e.target.value)}
+                                        className="px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-bold text-gray-700 focus:outline-none focus:ring-2 focus:ring-[#f97316]/20 cursor-pointer shadow-sm"
+                                    />
+                                </div>
+                            </div>
+                        </div>
+
+                        {selectedCustomerId ? (
+                            <>
+                                {/* TOTALS SUMMARY GRID */}
+                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                                    <div className="bg-white rounded-3xl border border-gray-100 p-5 shadow-sm hover:shadow-md transition-all flex flex-col justify-between select-none">
+                                        <span className="text-[10px] font-bold text-gray-400 tracking-wider uppercase">Total Orders</span>
+                                        <span className="text-2xl font-black text-slate-800 mt-2">{customerTotals.ordersCount}</span>
+                                        <span className="text-[9px] text-gray-400 mt-1">Completed orders in date range</span>
+                                    </div>
+                                    <div className="bg-white rounded-3xl border border-gray-100 p-5 shadow-sm hover:shadow-md transition-all flex flex-col justify-between select-none">
+                                        <span className="text-[10px] font-bold text-gray-400 tracking-wider uppercase">Total Spend</span>
+                                        <span className="text-2xl font-black text-emerald-600 mt-2">₹ {customerTotals.totalSpend.toLocaleString('en-IN')}</span>
+                                        <span className="text-[9px] text-gray-400 mt-1">Sum of grand totals</span>
+                                    </div>
+                                    <div className="bg-white rounded-3xl border border-gray-100 p-5 shadow-sm hover:shadow-md transition-all flex flex-col justify-between select-none">
+                                        <span className="text-[10px] font-bold text-gray-400 tracking-wider uppercase">Average Ticket</span>
+                                        <span className="text-2xl font-black text-[#1b62f3] mt-2">₹ {customerAvgOrder.toFixed(2)}</span>
+                                        <span className="text-[9px] text-gray-400 mt-1">Average spent per order</span>
+                                    </div>
+                                    <div className="bg-white rounded-3xl border border-gray-100 p-5 shadow-sm hover:shadow-md transition-all flex flex-col justify-between select-none">
+                                        <span className="text-[10px] font-bold text-gray-400 tracking-wider uppercase">Total Discount</span>
+                                        <span className="text-2xl font-black text-rose-500 mt-2">₹ {customerTotals.discount.toLocaleString('en-IN')}</span>
+                                        <span className="text-[9px] text-gray-400 mt-1">Points and promo deductions</span>
+                                    </div>
+                                </div>
+
+                                {/* DETAILED ORDERS TABLE */}
+                                <div className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden select-none">
+                                    <div className="p-5 border-b border-gray-50 flex items-center justify-between">
+                                        <h4 className="text-xs font-black text-slate-800 uppercase tracking-widest">Customer Purchase History</h4>
+                                        <span className="text-[10px] font-bold bg-[#f97316]/10 text-[#f97316] px-2.5 py-1 rounded-full uppercase tracking-wider">
+                                            {selectedCustomer?.name} ({selectedCustomer?.phone})
+                                        </span>
+                                    </div>
+
+                                    {customerOrders.length > 0 ? (
+                                        <div className="overflow-x-auto">
+                                            <table className="w-full text-left border-collapse">
+                                                <thead>
+                                                    <tr className="bg-slate-50 text-[10px] font-black text-slate-400 uppercase tracking-wider border-b border-slate-100">
+                                                        <th className="py-3 px-4">Date & Time</th>
+                                                        <th className="py-3 px-4">Bill No</th>
+                                                        <th className="py-3 px-4">Table / Type</th>
+                                                        <th className="py-3 px-4">Items Summary</th>
+                                                        <th className="py-3 px-4 text-right">Subtotal</th>
+                                                        <th className="py-3 px-4 text-right">Discount</th>
+                                                        <th className="py-3 px-4 text-right">Tax (GST)</th>
+                                                        <th className="py-3 px-4 text-right">Grand Total</th>
+                                                        <th className="py-3 px-4 text-center">Method</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody className="divide-y divide-slate-100 text-xs font-bold text-slate-700">
+                                                    {customerOrders.map(o => (
+                                                        <tr key={o.id} className="hover:bg-slate-50/60 transition-colors">
+                                                            <td className="py-3.5 px-4 font-bold text-slate-500 whitespace-nowrap">
+                                                                {o.placedAt ? new Date(o.placedAt).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }) : o.time}
+                                                            </td>
+                                                            <td className="py-3.5 px-4 font-mono font-black text-[#f97316]">
+                                                                {(o.orderNumber || '').replace(/[^0-9]/g, '') || o.id}
+                                                            </td>
+                                                            <td className="py-3.5 px-4 text-slate-900 font-extrabold whitespace-nowrap">
+                                                                {o.tableName || 'Takeaway'}
+                                                            </td>
+                                                            <td className="py-3.5 px-4 text-slate-500 font-medium max-w-xs truncate" title={(o.orderItems || []).join(', ')}>
+                                                                {(o.orderItems || []).join(', ')}
+                                                            </td>
+                                                            <td className="py-3.5 px-4 text-right font-bold text-slate-500">
+                                                                ₹ {(o.subTotal || 0).toFixed(2)}
+                                                            </td>
+                                                            <td className="py-3.5 px-4 text-right font-bold text-rose-500">
+                                                                - ₹ {(o.discountAmount || 0).toFixed(2)}
+                                                            </td>
+                                                            <td className="py-3.5 px-4 text-right font-bold text-slate-500">
+                                                                ₹ {(o.taxAmount || 0).toFixed(2)}
+                                                            </td>
+                                                            <td className="py-3.5 px-4 text-right font-black text-slate-900">
+                                                                ₹ {(o.grandTotal || 0).toFixed(2)}
+                                                            </td>
+                                                            <td className="py-3.5 px-4 text-center">
+                                                                <span className={`px-2 py-0.5 rounded-lg text-[9px] font-black uppercase border whitespace-nowrap ${
+                                                                    o.paymentMethod === 'Cash' ? 'bg-emerald-50 text-emerald-600 border-emerald-100' :
+                                                                    o.paymentMethod === 'UPI' ? 'bg-indigo-50 text-indigo-600 border-indigo-100' :
+                                                                    'bg-orange-50 text-orange-600 border-orange-100'
+                                                                }`}>
+                                                                    {o.paymentMethod || 'Cash'}
+                                                                </span>
+                                                            </td>
+                                                        </tr>
+                                                    ))}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    ) : (
+                                        <div className="bg-[#f8fafc] border border-dashed border-gray-200 rounded-2xl py-12 px-6 text-center m-6">
+                                            <span className="text-3xl">📭</span>
+                                            <h4 className="text-xs font-black text-slate-700 mt-3 uppercase tracking-wider">No purchases found</h4>
+                                            <p className="text-[10px] text-slate-400 mt-1 max-w-xs mx-auto leading-normal">
+                                                No completed orders registered for this customer name/phone between the selected dates.
+                                            </p>
+                                        </div>
+                                    )}
+                                </div>
+                            </>
+                        ) : (
+                            <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-12 text-center select-none text-gray-400">
+                                <span className="text-4xl">👥</span>
+                                <h4 className="text-xs font-black text-slate-700 mt-3 uppercase tracking-wider">Select a Customer to Load Report</h4>
+                                <p className="text-[10px] text-slate-400 mt-1 max-w-xs mx-auto leading-normal">
+                                    Please select a customer from the dropdown above to view their detailed order reports and purchase aggregates.
+                                </p>
+                            </div>
+                        )}
+                    </div>
+                );
+            })()}
         </div>
     );
 }

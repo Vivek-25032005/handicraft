@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ordersService } from '../services/api';
+import { ordersService, menuService, settingsService } from '../services/api';
 
 export default function OrdersManagement() {
   const navigate = useNavigate();
@@ -49,6 +49,64 @@ export default function OrdersManagement() {
     }
   };
 
+  // Generate receipt payload and print completed order
+  const handlePrintOrder = async (order) => {
+    try {
+      // Fetch settings and menu items dynamically to construct accurate invoice details
+      const settings = await settingsService.getSettings().catch(() => null);
+      const menuItems = await menuService.getMenuItems().catch(() => []);
+
+      // Parse order items from raw string array
+      const parsedItems = (order.orderItems || []).map(itemStr => {
+        const match = itemStr.match(/^(\d+)\s*x\s*(.*)$/);
+        const qty = match ? parseInt(match[1], 10) : 1;
+        const name = match ? match[2].trim() : itemStr.trim();
+        
+        // Lookup price in menu items
+        const menuItem = menuItems.find(m => m.name.toLowerCase() === name.toLowerCase());
+        const price = menuItem ? menuItem.price : Math.round(order.subTotal / (order.orderItems.length || 1) / qty);
+        
+        return {
+          name,
+          qty,
+          price,
+          amount: price * qty
+        };
+      });
+
+      const receiptPayload = {
+        restaurantName: settings?.restaurantName || 'Tasty Bites Restaurant',
+        address: settings?.address || '123, Food Street, City, Country',
+        phone: settings?.phoneNumber || '+91 9876543210',
+        gstin: settings?.gstNumber || '27ABCDE1234F1Z5',
+        billNo: (order.orderNumber || '').replace(/[^0-9]/g, '') || order.id,
+        table: order.tableName || 'Takeaway',
+        date: order.placedAt 
+          ? new Date(order.placedAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+          : new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
+        time: order.placedAt
+          ? new Date(order.placedAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })
+          : new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true }),
+        items: parsedItems,
+        subtotal: order.subTotal,
+        discount: order.discountAmount || 0,
+        gst: order.taxAmount || 0,
+        grandTotal: order.grandTotal,
+        includeGST: settings?.includeGST ?? true,
+        showTaxSummary: settings?.showTaxSummary ?? true,
+        gstPercentage: (settings?.includeGST !== false) ? ((settings?.gstPercentage !== undefined && settings?.gstPercentage !== null && settings?.gstPercentage !== '') ? parseFloat(settings.gstPercentage) : 5) : 0,
+        customerName: order.customerName || 'Walk-in',
+        customerPhone: order.customerPhone || null
+      };
+
+      localStorage.setItem('rms_last_receipt', JSON.stringify(receiptPayload));
+      navigate('/receipt-preview');
+    } catch (err) {
+      console.error("Failed to prepare receipt data", err);
+      alert("Failed to prepare receipt. Please verify database connection.");
+    }
+  };
+
   // Status Badge Class styles
   const getStatusBadgeClass = (status) => {
     switch (status) {
@@ -56,6 +114,8 @@ export default function OrdersManagement() {
         return 'bg-[#fef2f2] text-[#ef4444] border border-[#fecaca]'; // Light Red
       case 'Pending':
         return 'bg-[#fff7ed] text-[#f97316] border border-[#fed7aa]'; // Light Orange
+      case 'Ready':
+        return 'bg-blue-50 text-[#1b62f3] border border-blue-200'; // Light Blue
       case 'Completed':
         return 'bg-[#f1fbf6] text-[#22c55e] border border-[#bbf7d0]'; // Light Green
       case 'Cancelled':
@@ -149,6 +209,7 @@ export default function OrdersManagement() {
                 <>
                   <option value="Preparing">Preparing</option>
                   <option value="Pending">Pending</option>
+                  <option value="Ready">Ready</option>
                 </>
               )}
               {activeTab === 'Completed' && <option value="Completed">Completed</option>}
@@ -210,10 +271,18 @@ export default function OrdersManagement() {
                     )}
                     {order.status === 'Preparing' && (
                       <button 
-                        onClick={() => handleUpdateStatus(order.id, 'Completed')}
+                        onClick={() => handleUpdateStatus(order.id, 'Ready')}
                         className="flex-1 py-1.5 bg-[#1b62f3] hover:bg-blue-700 text-white text-xs font-bold rounded-xl transition-colors shadow-sm text-center cursor-pointer"
                       >
                         Ready
+                      </button>
+                    )}
+                    {order.status === 'Ready' && (
+                      <button 
+                        onClick={() => handleUpdateStatus(order.id, 'Completed')}
+                        className="flex-1 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition-colors shadow-sm text-center cursor-pointer"
+                      >
+                        Complete
                       </button>
                     )}
                     {order.type === 'Active' && (
@@ -230,6 +299,14 @@ export default function OrdersManagement() {
                         className="px-3 py-1.5 border border-red-100 bg-red-50/30 hover:bg-red-50 text-red-500 text-[11px] font-bold rounded-xl transition-colors cursor-pointer"
                       >
                         Cancel
+                      </button>
+                    )}
+                    {order.status === 'Completed' && (
+                      <button 
+                        onClick={() => handlePrintOrder(order)}
+                        className="flex-1 py-1.5 bg-[#f97316]/10 hover:bg-[#f97316]/20 text-[#f97316] text-xs font-bold rounded-xl transition-colors border border-orange-200 text-center cursor-pointer uppercase tracking-wider flex items-center justify-center gap-1"
+                      >
+                        🖨️ Print
                       </button>
                     )}
                     {(order.status === 'Completed' || order.status === 'Cancelled') && (

@@ -1,25 +1,53 @@
 import React, { useState, useEffect } from 'react';
-import { customersService } from '../services/api';
+import { customersService, ordersService } from '../services/api';
+
+const getTodayDateString = () => {
+    const today = new Date();
+    const yyyy = today.getFullYear();
+    const mm = String(today.getMonth() + 1).padStart(2, '0');
+    const dd = String(today.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+};
+
+const getDaysAgoDateString = (days) => {
+    const today = new Date();
+    today.setDate(today.getDate() - days);
+    const yyyy = today.getFullYear();
+    const mm = String(today.getMonth() + 1).padStart(2, '0');
+    const dd = String(today.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+};
 
 export default function CustomersManagement() {
     const [customers, setCustomers] = useState([]);
     const [searchQuery, setSearchQuery] = useState('');
     const [loading, setLoading] = useState(true);
+    
+    // Detailed Customer Purchase Report states
+    const [selectedCustomer, setSelectedCustomer] = useState(null);
+    const [startDate, setStartDate] = useState(getDaysAgoDateString(30));
+    const [endDate, setEndDate] = useState(getTodayDateString());
+    const [allOrders, setAllOrders] = useState([]);
 
-    // Fetch dynamic customers list
-    async function loadCustomers() {
+    // Fetch dynamic customers list and completed orders
+    async function loadCustomersAndOrders() {
         try {
-            const list = await customersService.getCustomers();
-            setCustomers(list);
+            const [customersList, ordersList] = await Promise.all([
+                customersService.getCustomers(),
+                ordersService.getOrders()
+            ]);
+            setCustomers(customersList || []);
+            const completed = (ordersList || []).filter(o => o.status === 'Completed');
+            setAllOrders(completed);
         } catch (err) {
-            console.error("Failed to load customers", err);
+            console.error("Failed to load customer report data", err);
         } finally {
             setLoading(false);
         }
     }
 
     useEffect(() => {
-        loadCustomers();
+        loadCustomersAndOrders();
     }, []);
 
     // Filter logic (by name or phone)
@@ -30,7 +58,7 @@ export default function CustomersManagement() {
     });
 
     const handleViewCustomer = (customer) => {
-        alert(`Details for customer: ${customer.name}\nTotal Orders: ${customer.totalOrders}\nTotal Spend: ₹${customer.totalSpend}`);
+        setSelectedCustomer(customer);
     };
 
     return (
@@ -124,6 +152,188 @@ export default function CustomersManagement() {
                 </div>
             )}
 
+            {/* === DETAILED CUSTOMER REPORT MODAL === */}
+            {selectedCustomer && (() => {
+                const customerOrders = allOrders.filter(order => {
+                    const isMatch = (order.customerPhone && String(order.customerPhone) === String(selectedCustomer.phone)) ||
+                                    (order.customerName && order.customerName.toLowerCase() === selectedCustomer.name.toLowerCase());
+                    if (!isMatch) return false;
+                    
+                    if (!order.placedAt) return false;
+                    const orderDate = new Date(order.placedAt);
+                    const start = new Date(startDate + 'T00:00:00');
+                    const end = new Date(endDate + 'T23:59:59');
+                    return orderDate >= start && orderDate <= end;
+                });
+
+                const customerTotals = customerOrders.reduce((totals, order) => {
+                    totals.ordersCount += 1;
+                    totals.totalSpend += order.grandTotal || 0;
+                    totals.subTotal += order.subTotal || 0;
+                    totals.discount += order.discountAmount || 0;
+                    totals.tax += order.taxAmount || 0;
+                    return totals;
+                }, { ordersCount: 0, totalSpend: 0, subTotal: 0, discount: 0, tax: 0 });
+
+                const customerAvgOrder = customerTotals.ordersCount > 0 ? (customerTotals.totalSpend / customerTotals.ordersCount) : 0;
+
+                // Calculate Loyalty Tier dynamically
+                const totalSpendVal = Number(selectedCustomer.totalSpend) || 0;
+                const tier = totalSpendVal > 3000 
+                    ? { label: '👑 VIP', bg: 'bg-amber-50 text-amber-600 border-amber-200' }
+                    : totalSpendVal > 1000
+                    ? { label: '🌟 Regular', bg: 'bg-purple-50 text-purple-600 border-purple-200' }
+                    : { label: '🌱 New', bg: 'bg-blue-50 text-blue-600 border-blue-200' };
+
+                return (
+                    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 overflow-y-auto select-none animate-fade-in">
+                        <div className="bg-white rounded-3xl w-full max-w-5xl shadow-2xl border border-slate-100 flex flex-col max-h-[90vh] overflow-hidden transform scale-100 transition-all duration-300">
+                            
+                            {/* Modal Header */}
+                            <div className="flex items-center justify-between p-6 border-b border-slate-100">
+                                <div className="flex items-center gap-3">
+                                    <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-[#1b62f3] to-sky-400 flex items-center justify-center font-extrabold text-white text-sm">
+                                        {selectedCustomer.name.charAt(0).toUpperCase()}
+                                    </div>
+                                    <div>
+                                        <h3 className="text-base font-black text-slate-800 flex items-center gap-2">
+                                            {selectedCustomer.name}
+                                            <span className={`px-2 py-0.5 rounded-full text-[8px] font-black uppercase tracking-wider border ${tier.bg}`}>
+                                                {tier.label}
+                                            </span>
+                                        </h3>
+                                        <p className="text-xs font-bold text-slate-400">{selectedCustomer.phone}</p>
+                                    </div>
+                                </div>
+                                <button 
+                                    onClick={() => setSelectedCustomer(null)}
+                                    className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 transition-colors flex items-center justify-center font-bold text-sm cursor-pointer"
+                                >
+                                    ✕
+                                </button>
+                            </div>
+
+                            {/* Modal Body */}
+                            <div className="p-6 overflow-y-auto space-y-6 flex-1">
+                                {/* Date Filters Row */}
+                                <div className="bg-slate-50 border border-slate-100 rounded-2xl p-4 flex flex-col sm:flex-row gap-4 items-center justify-between">
+                                    <h4 className="text-xs font-black text-slate-700 uppercase tracking-wider">Filter Purchase History</h4>
+                                    <div className="flex items-center gap-3 w-full sm:w-auto">
+                                        <div className="flex items-center gap-2">
+                                            <span className="text-[10px] font-bold text-slate-400 uppercase">From</span>
+                                            <input 
+                                                type="date"
+                                                value={startDate}
+                                                onChange={(e) => setStartDate(e.target.value)}
+                                                className="px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#f97316]/20 cursor-pointer shadow-sm"
+                                            />
+                                        </div>
+                                        <div className="flex items-center gap-2">
+                                            <span className="text-[10px] font-bold text-slate-400 uppercase">To</span>
+                                            <input 
+                                                type="date"
+                                                value={endDate}
+                                                onChange={(e) => setEndDate(e.target.value)}
+                                                className="px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#f97316]/20 cursor-pointer shadow-sm"
+                                            />
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* Aggregates Summary */}
+                                <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                                    <div className="bg-slate-50/50 rounded-2xl border border-slate-100/80 p-4 flex flex-col">
+                                        <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Total Orders</span>
+                                        <span className="text-xl font-black text-slate-800 mt-1">{customerTotals.ordersCount}</span>
+                                    </div>
+                                    <div className="bg-slate-50/50 rounded-2xl border border-slate-100/80 p-4 flex flex-col">
+                                        <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Total Spend</span>
+                                        <span className="text-xl font-black text-emerald-600 mt-1">₹ {customerTotals.totalSpend.toLocaleString('en-IN')}</span>
+                                    </div>
+                                    <div className="bg-slate-50/50 rounded-2xl border border-slate-100/80 p-4 flex flex-col">
+                                        <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Average Ticket</span>
+                                        <span className="text-xl font-black text-[#1b62f3] mt-1">₹ {customerAvgOrder.toFixed(2)}</span>
+                                    </div>
+                                    <div className="bg-slate-50/50 rounded-2xl border border-slate-100/80 p-4 flex flex-col">
+                                        <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Total Discount</span>
+                                        <span className="text-xl font-black text-rose-500 mt-1">₹ {customerTotals.discount.toLocaleString('en-IN')}</span>
+                                    </div>
+                                </div>
+
+                                {/* Orders History Table */}
+                                <div className="border border-slate-100 rounded-2xl overflow-hidden">
+                                    {customerOrders.length > 0 ? (
+                                        <div className="overflow-x-auto max-h-[300px] overflow-y-auto">
+                                            <table className="w-full text-left border-collapse">
+                                                <thead>
+                                                    <tr className="bg-slate-50 text-[9px] font-black text-slate-400 uppercase tracking-wider border-b border-slate-100 sticky top-0">
+                                                        <th className="py-2.5 px-4">Date & Time</th>
+                                                        <th className="py-2.5 px-4">Bill No</th>
+                                                        <th className="py-2.5 px-4">Table / Type</th>
+                                                        <th className="py-2.5 px-4">Items Summary</th>
+                                                        <th className="py-2.5 px-4 text-right">Subtotal</th>
+                                                        <th className="py-2.5 px-4 text-right">Discount</th>
+                                                        <th className="py-2.5 px-4 text-right">Tax (GST)</th>
+                                                        <th className="py-2.5 px-4 text-right">Grand Total</th>
+                                                        <th className="py-2.5 px-4 text-center">Method</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody className="divide-y divide-slate-100 text-xs font-bold text-slate-700">
+                                                    {customerOrders.map(o => (
+                                                        <tr key={o.id} className="hover:bg-slate-50/60 transition-colors">
+                                                            <td className="py-3 px-4 font-bold text-slate-500 whitespace-nowrap">
+                                                                {o.placedAt ? new Date(o.placedAt).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }) : o.time}
+                                                            </td>
+                                                            <td className="py-3 px-4 font-mono font-black text-[#f97316]">
+                                                                {(o.orderNumber || '').replace(/[^0-9]/g, '') || o.id}
+                                                            </td>
+                                                            <td className="py-3 px-4 text-slate-900 font-extrabold whitespace-nowrap">
+                                                                {o.tableName || 'Takeaway'}
+                                                            </td>
+                                                            <td className="py-3 px-4 text-slate-500 font-medium max-w-xs truncate" title={(o.orderItems || []).join(', ')}>
+                                                                {(o.orderItems || []).join(', ')}
+                                                            </td>
+                                                            <td className="py-3 px-4 text-right font-bold text-slate-500">
+                                                                ₹ {(o.subTotal || 0).toFixed(2)}
+                                                            </td>
+                                                            <td className="py-3 px-4 text-right font-bold text-rose-500">
+                                                                - ₹ {(o.discountAmount || 0).toFixed(2)}
+                                                            </td>
+                                                            <td className="py-3 px-4 text-right font-bold text-slate-500">
+                                                                ₹ {(o.taxAmount || 0).toFixed(2)}
+                                                            </td>
+                                                            <td className="py-3 px-4 text-right font-black text-slate-900">
+                                                                ₹ {(o.grandTotal || 0).toFixed(2)}
+                                                            </td>
+                                                            <td className="py-3 px-4 text-center">
+                                                                <span className={`px-2 py-0.5 rounded-lg text-[9px] font-black uppercase border whitespace-nowrap ${
+                                                                    o.paymentMethod === 'Cash' ? 'bg-emerald-50 text-emerald-600 border-emerald-100' :
+                                                                    o.paymentMethod === 'UPI' ? 'bg-indigo-50 text-indigo-600 border-indigo-100' :
+                                                                    'bg-orange-50 text-orange-600 border-orange-100'
+                                                                }`}>
+                                                                    {o.paymentMethod || 'Cash'}
+                                                                </span>
+                                                            </td>
+                                                        </tr>
+                                                    ))}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    ) : (
+                                        <div className="bg-[#f8fafc] border border-dashed border-slate-100 rounded-2xl py-12 px-6 text-center m-6">
+                                            <span className="text-3xl">📭</span>
+                                            <h4 className="text-xs font-black text-slate-700 mt-3 uppercase tracking-wider">No purchases found</h4>
+                                            <p className="text-[10px] text-slate-400 mt-1 max-w-xs mx-auto leading-normal">
+                                                No completed orders registered for this customer name/phone between the selected dates.
+                                            </p>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                );
+            })()}
         </div>
     );
 }

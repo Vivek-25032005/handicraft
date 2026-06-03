@@ -17,11 +17,15 @@ const DEFAULT_RECEIPT_DATA = {
     subtotal: 840,
     discount: 50,
     gst: 39,
-    grandTotal: 829
+    grandTotal: 829,
+    includeGST: true,
+    showTaxSummary: true,
+    gstPercentage: 5
 };
 
 export default function ReceiptPreview() {
     const [receipt, setReceipt] = useState(DEFAULT_RECEIPT_DATA);
+    const gstPercentage = receipt.includeGST ? ((receipt.gstPercentage !== undefined && receipt.gstPercentage !== null && receipt.gstPercentage !== '') ? parseFloat(receipt.gstPercentage) : 5) : 0;
 
     // Sync last completed checkout receipt from POSBilling
     useEffect(() => {
@@ -65,7 +69,9 @@ export default function ReceiptPreview() {
                         <h3 className="text-lg font-black text-slate-800 tracking-wide">{receipt.restaurantName}</h3>
                         <p className="text-xs text-slate-500 font-semibold">{receipt.address}</p>
                         <p className="text-xs text-slate-500 font-semibold">Phone: {receipt.phone}</p>
-                        <p className="text-[10px] text-slate-400 font-extrabold uppercase tracking-wider">GSTIN: {receipt.gstin}</p>
+                        {(receipt.includeGST ?? true) && gstPercentage > 0 && receipt.gstin && (
+                            <p className="text-[10px] text-slate-400 font-extrabold uppercase tracking-wider">GSTIN: {receipt.gstin}</p>
+                        )}
                     </div>
 
                     {/* Bill & Table Meta Info */}
@@ -122,10 +128,25 @@ export default function ReceiptPreview() {
                                 </span>
                             </div>
                         )}
-                        <div className="flex justify-between text-slate-500">
-                            <span>GST (5%)</span>
-                            <span>₹{receipt.gst}</span>
-                        </div>
+                        {(receipt.includeGST ?? true) && gstPercentage > 0 && (
+                            (receipt.showTaxSummary ?? true) ? (
+                                <>
+                                    <div className="flex justify-between text-slate-500">
+                                        <span>CGST ({gstPercentage / 2}%)</span>
+                                        <span>₹{(receipt.gst / 2).toFixed(2)}</span>
+                                    </div>
+                                    <div className="flex justify-between text-slate-500">
+                                        <span>SGST ({gstPercentage / 2}%)</span>
+                                        <span>₹{(receipt.gst / 2).toFixed(2)}</span>
+                                    </div>
+                                </>
+                            ) : (
+                                <div className="flex justify-between text-slate-500">
+                                    <span>GST ({gstPercentage}%)</span>
+                                    <span>₹{receipt.gst}</span>
+                                </div>
+                            )
+                        )}
                     </div>
 
                     {/* Grand Total Row */}
@@ -169,18 +190,9 @@ export default function ReceiptPreview() {
                         </div>
                     )}
 
-                    {/* Footer Text & Dynamic QR Code Box */}
-                    <div className="text-center pt-6 space-y-4">
+                    {/* Footer Text */}
+                    <div className="text-center pt-6">
                         <p className="text-xs font-bold text-slate-700 tracking-wide uppercase">Thank You! Visit Again</p>
-
-                        {/* Visual QR Code Representation */}
-                        <div className="flex justify-center select-none">
-                            <div className="border border-slate-200 p-2 rounded-xl bg-white shadow-sm inline-block animate-fade-in-up">
-                                <svg className="w-16 h-16 text-slate-800" viewBox="0 0 24 24" fill="currentColor">
-                                    <path d="M3 3h6v6H3V3zm2 2v2h2V5H5zm8-2h6v6h-6V3zm2 2v2h2V5h-2zM3 15h6v6H3v-6zm2 2v2h2v-2H5zm10-2h2v2h-2v-2zm2 2h2v2h-2v-2zm-2 2h2v2h-2v-2zm-2-2h2v2h-2v-2zm0 4h2v2h-2v-2zm4 0h2v2h-2v-2zM11 3h2v2h-2V3zm0 4h2v2h-2V7zm0 4h2v2h-2v-2zm2 2h2v2h-2v-2zm-2 2h2v2h-2v-2zm4-4h2v2h-2v-2z" />
-                                </svg>
-                            </div>
-                        </div>
                     </div>
 
                 </div>

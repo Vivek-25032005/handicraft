@@ -20,6 +20,7 @@ import StudentVerification from '../pages/StudentVerification';
 // लेआउट इम्पोर्ट (जहां Sidebar और Header सेट होगा)
 import MainLayout from '../layouts/MainLayout';
 import ProtectedRoute from '../components/ProtectedRoute';
+import DefaultRedirect from '../components/DefaultRedirect';
 
 export default function AppRoutes() {
     return (
@@ -35,7 +36,7 @@ export default function AppRoutes() {
                 </ProtectedRoute>
             }>
                 {/* डिफ़ॉल्ट रूप से लॉगिन या डैशबोर्ड पर भेजें */}
-                <Route index element={<Navigate to="/dashboard" replace />} />
+                <Route index element={<DefaultRedirect />} />
 
                 <Route path="dashboard" element={<Dashboard />} />
                 <Route path="pos-billing" element={<PosBilling />} />

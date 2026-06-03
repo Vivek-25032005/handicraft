@@ -51,6 +51,31 @@ export default function MainLayout() {
     return (
         <>
             <style>{`
+                @media print {
+                    .rms-sidebar, 
+                    aside,
+                    .layout-header, 
+                    .layout-backdrop {
+                        display: none !important;
+                    }
+                    .layout-root {
+                        display: block !important;
+                        height: auto !important;
+                        background: #ffffff !important;
+                        overflow: visible !important;
+                    }
+                    .layout-content {
+                        display: block !important;
+                        height: auto !important;
+                        overflow: visible !important;
+                    }
+                    .layout-page {
+                        overflow: visible !important;
+                        height: auto !important;
+                        padding: 0 !important;
+                    }
+                }
+
                 .layout-root {
                     display: flex;
                     height: 100vh;

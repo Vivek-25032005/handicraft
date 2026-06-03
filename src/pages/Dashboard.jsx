@@ -50,8 +50,8 @@ export default function Dashboard() {
         
         const allOrders = await ordersService.getOrders();
         
-        // Take the top 3 most recent active (Pending or Preparing) orders
-        const activeOrders = allOrders.filter(o => o.status === 'Pending' || o.status === 'Preparing');
+        // Take the top 3 most recent active (Pending, Preparing or Ready) orders
+        const activeOrders = allOrders.filter(o => o.status === 'Pending' || o.status === 'Preparing' || o.status === 'Ready');
         setRecentOrders(activeOrders.slice(0, 3));
         
         // Calculate pending orders count dynamically
@@ -160,6 +160,8 @@ export default function Dashboard() {
     switch (status) {
       case 'Preparing':
         return 'bg-blue-50 border border-blue-100 text-blue-600 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider select-none shadow-sm';
+      case 'Ready':
+        return 'bg-indigo-50 border border-indigo-100 text-indigo-600 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider select-none shadow-sm';
       case 'Pending':
         return 'bg-amber-50 border border-amber-100 text-amber-600 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider select-none shadow-sm';
       case 'Completed':

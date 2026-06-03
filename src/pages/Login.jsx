@@ -1,5 +1,8 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { collection, query, where, getDocs } from "firebase/firestore";
+import { db } from "../services/firebase";
+import { getDefaultLandingPage } from "../utils/permissions";
 
 export default function Login() {
     const navigate = useNavigate();
@@ -13,13 +16,47 @@ export default function Login() {
         e.preventDefault();
         setError("");
         setLoading(true);
-        await new Promise(r => setTimeout(r, 400)); // small UX delay
-        if (username === "admin" && password === "1234") {
-            localStorage.setItem("role", "admin");
-            localStorage.setItem("token", "mock_jwt_token_12345");
-            navigate("/dashboard");
-        } else {
-            setError("Invalid credentials. Try admin / 1234");
+        
+        try {
+            if (username.trim() === "admin" && password === "admin@7878") {
+                localStorage.setItem("role", "Admin");
+                localStorage.setItem("token", "mock_jwt_token_admin_9999");
+                localStorage.setItem("staffName", "Administrator");
+                navigate(getDefaultLandingPage("Admin"));
+            } else {
+                // Staff login by phone number
+                const staffQuery = query(collection(db, "staff"), where("phone", "==", username.trim()));
+                const querySnapshot = await getDocs(staffQuery);
+
+                if (!querySnapshot.empty) {
+                    const staffDoc = querySnapshot.docs[0];
+                    const staffData = staffDoc.data();
+
+                    if (staffData.status !== "Active") {
+                        setError("Account is inactive. Please contact the administrator.");
+                        setLoading(false);
+                        return;
+                    }
+
+                    const storedPassword = staffData.password || staffData.passwordHash || "";
+                    if (password === storedPassword) {
+                        localStorage.setItem("role", staffData.role);
+                        localStorage.setItem("token", `mock_jwt_token_staff_${staffDoc.id}`);
+                        localStorage.setItem("staffName", staffData.name);
+                        localStorage.setItem("staffPhone", staffData.phone);
+                        navigate(getDefaultLandingPage(staffData.role));
+                    } else {
+                        setError("Invalid credentials.");
+                        setLoading(false);
+                    }
+                } else {
+                    setError("Invalid credentials.");
+                    setLoading(false);
+                }
+            }
+        } catch (err) {
+            console.error("Login error:", err);
+            setError("An error occurred during sign in. Please try again.");
             setLoading(false);
         }
     };
@@ -86,7 +123,7 @@ export default function Login() {
                             <input
                                 id="login-username"
                                 type="text"
-                                placeholder="Enter username (admin)"
+                                placeholder="Enter username or phone number"
                                 value={username}
                                 onChange={e => setUsername(e.target.value)}
                                 className="w-full px-4 py-3 bg-slate-50 border border-slate-200 focus:border-orange-500 focus:ring-4 focus:ring-orange-500/10 focus:bg-white rounded-xl text-sm font-semibold text-slate-800 placeholder-slate-400 outline-none transition-all duration-200"
@@ -103,7 +140,7 @@ export default function Login() {
                                 <input
                                     id="login-password"
                                     type={showPassword ? "text" : "password"}
-                                    placeholder="Enter password (1234)"
+                                    placeholder="Enter password"
                                     value={password}
                                     onChange={e => setPassword(e.target.value)}
                                     className="w-full pl-4 pr-12 py-3 bg-slate-50 border border-slate-200 focus:border-orange-500 focus:ring-4 focus:ring-orange-500/10 focus:bg-white rounded-xl text-sm font-semibold text-slate-800 placeholder-slate-400 outline-none transition-all duration-200"
@@ -147,9 +184,6 @@ export default function Login() {
                         </button>
                     </form>
 
-                    <div className="mt-6 text-center text-xs text-slate-400 font-semibold">
-                        Demo credentials: <strong className="text-orange-500">admin</strong> / <strong className="text-orange-500">1234</strong>
-                    </div>
                     <div className="text-center text-[10px] text-slate-300 font-medium mt-8">
                         © 2025 RMS — Restaurant Management System
                     </div>

@@ -1,6 +1,7 @@
 import React from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import logoImg from '../assets/logo.png';
+import { isPageAllowed } from '../utils/permissions';
 
 const NAV_ITEMS = [
     { name: 'Dashboard', path: '/dashboard', iconColor: '#e67e22', icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} width={18} height={18}><path strokeLinecap="round" strokeLinejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" /></svg> },
@@ -18,10 +19,13 @@ const NAV_ITEMS = [
 
 export default function Sidebar({ collapsed, mobileOpen, onClose }) {
     const navigate = useNavigate();
+    const role = localStorage.getItem("role") || "Admin";
 
     const handleLogout = () => {
         localStorage.removeItem('token');
         localStorage.removeItem('role');
+        localStorage.removeItem('staffName');
+        localStorage.removeItem('staffPhone');
         navigate('/login');
     };
 
@@ -31,6 +35,7 @@ export default function Sidebar({ collapsed, mobileOpen, onClose }) {
     };
 
     const sidebarWidth = collapsed ? 64 : 240;
+    const allowedNavItems = NAV_ITEMS.filter(item => isPageAllowed(role, item.path));
 
     return (
         <>
@@ -294,7 +299,7 @@ export default function Sidebar({ collapsed, mobileOpen, onClose }) {
 
                 {/* ── Nav */}
                 <nav className="sb-nav">
-                    {NAV_ITEMS.map((item) => (
+                    {allowedNavItems.map((item) => (
                         <NavLink
                             key={item.path}
                             to={item.path}

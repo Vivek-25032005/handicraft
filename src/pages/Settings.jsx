@@ -30,6 +30,7 @@ export default function Settings() {
         loyaltyDiscountPercentage: '10',
         pointsEarningRate: '100',
         pointsRedeemCost: '50',
+        includeGST: true,
         // Receipt Configuration
         receiptLogo: 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=100&auto=format&fit=crop&q=80',
         receiptHeader: 'Tasty Bites Cafe & Bar',
@@ -98,6 +99,7 @@ export default function Settings() {
                         receiptHeader: data.receiptHeader || 'Tasty Bites Cafe & Bar',
                         showTaxSummary: data.showTaxSummary ?? true,
                         showTableInfo: data.showTableInfo ?? true,
+                        includeGST: data.includeGST ?? true,
                         receiptLayout: data.receiptLayout || '80mm',
                         payCash: data.payCash ?? true,
                         payUPI: data.payUPI ?? true,
@@ -184,6 +186,7 @@ export default function Settings() {
                 receiptHeader: formData.receiptHeader,
                 showTaxSummary: formData.showTaxSummary,
                 showTableInfo: formData.showTableInfo,
+                includeGST: formData.includeGST,
                 receiptLayout: formData.receiptLayout,
                 payCash: formData.payCash,
                 payUPI: formData.payUPI,
@@ -372,6 +375,7 @@ export default function Settings() {
             receiptHeader: 'Tasty Bites Cafe & Bar',
             showTaxSummary: true,
             showTableInfo: true,
+            includeGST: true,
             receiptLayout: '80mm',
             payCash: true,
             payUPI: true,
@@ -807,10 +811,21 @@ export default function Settings() {
                                         <label className="flex items-center gap-2.5 text-xs font-bold text-gray-600 cursor-pointer">
                                             <input
                                                 type="checkbox"
-                                                name="showTaxSummary"
-                                                checked={formData.showTaxSummary}
+                                                name="includeGST"
+                                                checked={formData.includeGST}
                                                 onChange={handleInputChange}
                                                 className="w-4 h-4 text-[#f97316] rounded border-gray-300 focus:ring-[#f97316]/20 cursor-pointer"
+                                            />
+                                            Include GST / Tax on Bill
+                                        </label>
+                                        <label className="flex items-center gap-2.5 text-xs font-bold text-gray-600 cursor-pointer">
+                                            <input
+                                                type="checkbox"
+                                                name="showTaxSummary"
+                                                checked={formData.showTaxSummary}
+                                                disabled={!formData.includeGST}
+                                                onChange={handleInputChange}
+                                                className="w-4 h-4 text-[#f97316] rounded border-gray-300 focus:ring-[#f97316]/20 cursor-pointer disabled:opacity-40"
                                             />
                                             Print Detailed GST Breakdown
                                         </label>
@@ -861,7 +876,9 @@ export default function Settings() {
                                     <h4 className="text-center font-bold text-gray-900 leading-tight uppercase">{formData.receiptHeader}</h4>
                                     <span className="text-center text-[9px] text-gray-400 mt-0.5">{formData.address}</span>
                                     <span className="text-center text-[9px] text-gray-400">Ph: {formData.phoneNumber}</span>
-                                    <span className="text-center text-[8px] text-gray-400 font-bold uppercase mt-1">GSTIN: {formData.gstNumber}</span>
+                                    {formData.includeGST && (
+                                        <span className="text-center text-[8px] text-gray-400 font-bold uppercase mt-1">GSTIN: {formData.gstNumber}</span>
+                                    )}
 
                                     <div className="border-b border-dashed border-gray-200 my-2"></div>
 
@@ -903,13 +920,13 @@ export default function Settings() {
                                             <span>Subtotal:</span>
                                             <span>₹ 880.00</span>
                                         </div>
-                                        {formData.showTaxSummary && (
+                                        {formData.includeGST && formData.showTaxSummary && (
                                             <div className="flex justify-between text-gray-500">
                                                 <span>CGST ({parseFloat(formData.gstPercentage)/2}%):</span>
                                                 <span>₹ {(880 * parseFloat(formData.gstPercentage) / 200).toFixed(2)}</span>
                                             </div>
                                         )}
-                                        {formData.showTaxSummary && (
+                                        {formData.includeGST && formData.showTaxSummary && (
                                             <div className="flex justify-between text-gray-500">
                                                 <span>SGST ({parseFloat(formData.gstPercentage)/2}%):</span>
                                                 <span>₹ {(880 * parseFloat(formData.gstPercentage) / 200).toFixed(2)}</span>
@@ -917,7 +934,11 @@ export default function Settings() {
                                         )}
                                         <div className="flex justify-between font-bold text-gray-900 text-xs border-t border-dotted border-gray-300 pt-1 mt-1">
                                             <span>Grand Total:</span>
-                                            <span>₹ {Math.round(880 * (1 + parseFloat(formData.gstPercentage)/100)).toFixed(2)}</span>
+                                            <span>
+                                                ₹ {formData.includeGST 
+                                                    ? Math.round(880 * (1 + parseFloat(formData.gstPercentage)/100)).toFixed(2)
+                                                    : '880.00'}
+                                            </span>
                                         </div>
                                     </div>
 

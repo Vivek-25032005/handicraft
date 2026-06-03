@@ -92,7 +92,7 @@ const normalizeOrder = (order) => {
     if (!time) time = '12:00 PM';
 
     // Normalize order type dynamically for active tracking tabs
-    const type = (order.status === 'Pending' || order.status === 'Preparing') ? 'Active' : order.type;
+    const type = (order.status === 'Pending' || order.status === 'Preparing' || order.status === 'Ready') ? 'Active' : order.type;
 
     return {
         ...order,
@@ -206,7 +206,10 @@ export const ordersService = {
 export const tablesService = {
     getTables: async () => {
         const snap = await getDocs(collection(db, "tables"));
-        return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        const list = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        return list.sort((a, b) => 
+            String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true, sensitivity: 'base' })
+        );
     },
     updateTableStatus: async (id, status) => {
         await updateDoc(doc(db, "tables", String(id)), { status });
@@ -284,6 +287,7 @@ export const customersService = {
 // ─────────────────────────────────────────────────────────────────────────────
 const normalizeStaff = (member) => ({
     ...member,
+    password: member.password || member.passwordHash || '',
     salary: member.salary ?? member.salaryMonthly ?? 0, // db.json 'salaryMonthly' → UI 'salary'
 });
 
@@ -297,6 +301,7 @@ export const staffService = {
             name: memberData.name,
             phone: memberData.phone,
             email: memberData.email || '',
+            password: memberData.password || '',
             passwordHash: memberData.password || '',
             role: memberData.role,
             shift: memberData.shift,
@@ -312,6 +317,9 @@ export const staffService = {
     },
     updateStaff: async (id, memberData) => {
         const payload = { ...memberData };
+        if (memberData.password !== undefined) {
+            payload.passwordHash = memberData.password || '';
+        }
         if (memberData.salary !== undefined) {
             payload.salaryMonthly = parseFloat(memberData.salary) || 0;
         }
