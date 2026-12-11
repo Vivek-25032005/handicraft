@@ -13,7 +13,8 @@ import {
   collection,
   getDocs,
   deleteDoc,
-  updateDoc
+  updateDoc,
+  writeBatch
 } from "firebase/firestore";
 import { auth, db } from "./firebase";
 
@@ -45,68 +46,93 @@ export const authService = {
     gstin = "",
     iec = ""
   }) => {
-    // 1. Create user in Firebase Authentication
-    const cred = await createUserWithEmailAndPassword(auth, email.trim().toLowerCase(), password);
-    const user = cred.user;
+    const normalizedEmail = email.trim().toLowerCase();
+    const trimmedName = fullName.trim();
+    const trimmedCompany = companyName.trim();
+    const trimmedPhone = phone.trim();
 
-    // Update display name
-    await updateProfile(user, {
-      displayName: fullName.trim()
-    });
+    let user = auth.currentUser;
+    let createdNewAuthUser = false;
 
-    const tenantId = generateTenantId(companyName);
-    const now = new Date().toISOString();
+    // 1. Create user in Firebase Authentication (or reuse current un-onboarded user if matching)
+    if (!user || user.email?.toLowerCase() !== normalizedEmail) {
+      const cred = await createUserWithEmailAndPassword(auth, normalizedEmail, password);
+      user = cred.user;
+      createdNewAuthUser = true;
+    }
 
-    // 2. Create Tenant Document: /tenants/{tenantId}
-    const tenantDoc = {
-      id: tenantId,
-      companyName: companyName.trim(),
-      businessType,
-      country,
-      currency,
-      gstin: gstin.trim(),
-      iec: iec.trim(),
-      ownerUid: user.uid,
-      ownerEmail: email.trim().toLowerCase(),
-      plan: "Standard",
-      subscriptionStatus: "active",
-      createdAt: now,
-      updatedAt: now
-    };
-    await setDoc(doc(db, "tenants", tenantId), tenantDoc);
+    try {
+      // Update display name
+      await updateProfile(user, {
+        displayName: trimmedName
+      });
 
-    // 3. Create User Document: /users/{uid}
-    const userDoc = {
-      uid: user.uid,
-      email: email.trim().toLowerCase(),
-      displayName: fullName.trim(),
-      phone: phone.trim(),
-      tenantId,
-      role: "Owner",
-      status: "active",
-      createdAt: now,
-      updatedAt: now
-    };
-    await setDoc(doc(db, "users", user.uid), userDoc);
+      const tenantId = generateTenantId(trimmedCompany);
+      const now = new Date().toISOString();
 
-    // 4. Create Staff Member entry: /tenants/{tenantId}/staff/{uid}
-    const staffDoc = {
-      uid: user.uid,
-      email: email.trim().toLowerCase(),
-      name: fullName.trim(),
-      phone: phone.trim(),
-      role: "Owner",
-      department: "Executive Management",
-      status: "active",
-      addedAt: now
-    };
-    await setDoc(doc(db, "tenants", tenantId, "staff", user.uid), staffDoc);
+      // 2. Atomically create Tenant + User profile documents
+      const tenantDoc = {
+        id: tenantId,
+        companyName: trimmedCompany,
+        businessType,
+        country,
+        currency,
+        gstin: gstin.trim(),
+        iec: iec.trim(),
+        ownerUid: user.uid,
+        ownerEmail: normalizedEmail,
+        plan: "Standard",
+        subscriptionStatus: "active",
+        createdAt: now,
+        updatedAt: now
+      };
 
-    return {
-      user,
-      tenant: tenantDoc,
-      userProfile: userDoc
-    };
+      const userDoc = {
+        uid: user.uid,
+        email: normalizedEmail,
+        displayName: trimmedName,
+        phone: trimmedPhone,
+        tenantId,
+        role: "Owner",
+        status: "active",
+        createdAt: now,
+        updatedAt: now
+      };
+
+      const batch = writeBatch(db);
+      batch.set(doc(db, "tenants", tenantId), tenantDoc);
+      batch.set(doc(db, "users", user.uid), userDoc);
+      await batch.commit();
+
+      // 3. Create Staff Member entry after /users/{uid} exists (required by Firestore security rules)
+      const staffDoc = {
+        uid: user.uid,
+        email: normalizedEmail,
+        name: trimmedName,
+        phone: trimmedPhone,
+        role: "Owner",
+        department: "Executive Management",
+        status: "active",
+        addedAt: now
+      };
+      await setDoc(doc(db, "tenants", tenantId, "staff", user.uid), staffDoc);
+
+      return {
+        user,
+        tenant: tenantDoc,
+        userProfile: userDoc
+      };
+    } catch (err) {
+      // Roll back newly created Auth account if Firestore provisioning fails so user can retry cleanly
+      if (createdNewAuthUser && user) {
+        try {
+          await user.delete();
+        } catch (cleanupErr) {
+          console.warn("[authService] Failed to roll back Auth user:", cleanupErr.message);
+        }
+      }
+      throw err;
+    }
   },
 
   /**

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from "react";
+import { createContext, useContext, useState, useEffect, useRef } from "react";
 import { authService } from "../services/authService";
 import { isPageAllowedForRole } from "../utils/roles";
 
@@ -9,10 +9,15 @@ export const AuthProvider = ({ children }) => {
   const [userProfile, setUserProfile] = useState(null);
   const [tenant, setTenant] = useState(null);
   const [loading, setLoading] = useState(true);
+  const authActionInFlightRef = useRef(false);
 
   // Sync auth state listener
   useEffect(() => {
     const unsubscribe = authService.onAuthStateChange(async (user) => {
+      // Avoid race conditions while login() or registerCompany() is actively provisioning/loading state
+      if (authActionInFlightRef.current) {
+        return;
+      }
       if (user) {
         setCurrentUser(user);
         try {
@@ -59,6 +64,7 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   const login = async (email, password) => {
+    authActionInFlightRef.current = true;
     setLoading(true);
     try {
       const res = await authService.loginUser(email, password);
@@ -67,11 +73,13 @@ export const AuthProvider = ({ children }) => {
       setTenant(res.tenant);
       return res;
     } finally {
+      authActionInFlightRef.current = false;
       setLoading(false);
     }
   };
 
   const registerCompany = async (companyData) => {
+    authActionInFlightRef.current = true;
     setLoading(true);
     try {
       const res = await authService.registerCompany(companyData);
@@ -80,6 +88,7 @@ export const AuthProvider = ({ children }) => {
       setTenant(res.tenant);
       return res;
     } finally {
+      authActionInFlightRef.current = false;
       setLoading(false);
     }
   };

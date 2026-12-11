@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate, useLocation, Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { getDefaultLandingPageForRole } from "../utils/roles";
@@ -7,7 +7,7 @@ import ThemeToggle from "../components/ThemeToggle";
 export default function Login() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { login, resetPassword } = useAuth();
+  const { login, resetPassword, currentUser, tenantId, role, loading: authLoading } = useAuth();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -20,25 +20,44 @@ export default function Login() {
   const [resetEmail, setResetEmail] = useState("");
   const [resetLoading, setResetLoading] = useState(false);
   const [resetMsg, setResetMsg] = useState("");
+  const [resetError, setResetError] = useState("");
 
   const from = location.state?.from?.pathname;
+
+  // Redirect already-authenticated users with an active tenant away from /login
+  useEffect(() => {
+    if (!authLoading && currentUser && tenantId) {
+      navigate(from || getDefaultLandingPageForRole(role), { replace: true });
+    }
+  }, [authLoading, currentUser, tenantId, role, from, navigate]);
 
   const handleLogin = async (e) => {
     e.preventDefault();
     setError("");
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || !password) {
+      setError("Please enter both your email and password.");
+      return;
+    }
     setLoading(true);
 
     try {
-      const res = await login(email, password);
-      const role = res.userProfile?.role || "Owner";
-      navigate(from || getDefaultLandingPageForRole(role), { replace: true });
+      const res = await login(trimmedEmail, password);
+      const userRole = res.userProfile?.role || "Owner";
+      navigate(from || getDefaultLandingPageForRole(userRole), { replace: true });
     } catch (err) {
       console.error("Login error:", err);
       let msg = "Invalid credentials. Please verify your email and password.";
       if (err.code === "auth/user-not-found" || err.code === "auth/wrong-password" || err.code === "auth/invalid-credential") {
         msg = "Invalid email or password. Please try again.";
+      } else if (err.code === "auth/invalid-email") {
+        msg = "Please enter a valid email address.";
+      } else if (err.code === "auth/user-disabled") {
+        msg = "This account has been disabled. Please contact your administrator.";
       } else if (err.code === "auth/too-many-requests") {
         msg = "Too many failed attempts. Please try again later or reset your password.";
+      } else if (err.code === "auth/network-request-failed") {
+        msg = "Network error. Please check your internet connection and try again.";
       } else if (err.message) {
         msg = err.message;
       }
@@ -50,22 +69,31 @@ export default function Login() {
 
   const handleResetPassword = async (e) => {
     e.preventDefault();
-    if (!resetEmail || !resetEmail.includes("@")) {
-      setError("Please provide a valid email address.");
+    setResetError("");
+    const trimmedResetEmail = resetEmail.trim();
+    if (!trimmedResetEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedResetEmail)) {
+      setResetError("Please provide a valid email address.");
       return;
     }
     setResetLoading(true);
     setResetMsg("");
     try {
-      await resetPassword(resetEmail);
+      await resetPassword(trimmedResetEmail);
       setResetMsg("Password reset link has been dispatched to your email address.");
       setTimeout(() => {
         setShowForgotModal(false);
         setResetMsg("");
+        setResetError("");
       }, 3500);
     } catch (err) {
       console.error("Reset password error:", err);
-      setError(err.message || "Failed to send reset link.");
+      if (err.code === "auth/invalid-email") {
+        setResetError("Please enter a valid email address.");
+      } else if (err.code === "auth/network-request-failed") {
+        setResetError("Network error. Please check your connection and try again.");
+      } else {
+        setResetError(err.message || "Failed to send reset link.");
+      }
     } finally {
       setResetLoading(false);
     }
@@ -165,6 +193,8 @@ export default function Login() {
                   type="button"
                   onClick={() => {
                     setResetEmail(email);
+                    setResetError("");
+                    setResetMsg("");
                     setShowForgotModal(true);
                   }}
                   className="text-[11px] font-bold text-orange-600 hover:text-orange-700 hover:underline cursor-pointer"
@@ -226,6 +256,12 @@ export default function Login() {
               Enter your work email address and we will dispatch a secure password reset link.
             </p>
 
+            {resetError && (
+              <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-xs font-bold text-rose-600 dark:text-rose-400 mb-4">
+                ⚠️ {resetError}
+              </div>
+            )}
+
             {resetMsg ? (
               <div className="p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-xs font-bold text-emerald-600 dark:text-emerald-400 mb-4">
                 ✓ {resetMsg}
@@ -248,7 +284,11 @@ export default function Login() {
                 <div className="flex gap-2 justify-end pt-2">
                   <button
                     type="button"
-                    onClick={() => setShowForgotModal(false)}
+                    onClick={() => {
+                      setShowForgotModal(false);
+                      setResetError("");
+                      setResetMsg("");
+                    }}
                     className="px-4 py-2 rounded-xl text-xs font-bold text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)] cursor-pointer"
                   >
                     Cancel

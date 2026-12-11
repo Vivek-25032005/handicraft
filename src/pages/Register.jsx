@@ -1,15 +1,18 @@
-import React, { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { getDefaultLandingPageForRole } from "../utils/roles";
 import ThemeToggle from "../components/ThemeToggle";
 
 export default function Register() {
   const navigate = useNavigate();
-  const { registerCompany } = useAuth();
+  const { registerCompany, currentUser, tenantId, role, loading: authLoading } = useAuth();
 
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const [formData, setFormData] = useState({
     fullName: "",
@@ -29,6 +32,13 @@ export default function Register() {
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
+  // Redirect already-authenticated users who already have a tenant workspace
+  useEffect(() => {
+    if (!authLoading && currentUser && tenantId) {
+      navigate(getDefaultLandingPageForRole(role), { replace: true });
+    }
+  }, [authLoading, currentUser, tenantId, role, navigate]);
+
   const handleNext = (e) => {
     e.preventDefault();
     setError("");
@@ -36,6 +46,10 @@ export default function Register() {
     if (step === 1) {
       if (!formData.fullName.trim() || !formData.email.trim() || !formData.password) {
         setError("Please complete all personal account fields.");
+        return;
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
+        setError("Please enter a valid work email address.");
         return;
       }
       if (formData.password.length < 6) {
@@ -79,7 +93,15 @@ export default function Register() {
       console.error("Company registration failed:", err);
       let msg = "Failed to register company. Please try again.";
       if (err.code === "auth/email-already-in-use") {
-        msg = "This email address is already associated with another account.";
+        msg = "This email address is already associated with another account. Please sign in instead.";
+      } else if (err.code === "auth/weak-password") {
+        msg = "Password is too weak. Please choose a stronger password (at least 6 characters).";
+      } else if (err.code === "auth/invalid-email") {
+        msg = "Please enter a valid email address.";
+      } else if (err.code === "auth/network-request-failed") {
+        msg = "Network error. Please check your internet connection and try again.";
+      } else if (err.code === "permission-denied") {
+        msg = "Workspace provisioning was blocked by security rules. Please try again or contact support.";
       } else if (err.message) {
         msg = err.message;
       }
@@ -140,8 +162,9 @@ export default function Register() {
                 value={formData.fullName}
                 onChange={(e) => handleChange("fullName", e.target.value)}
                 placeholder="e.g. Rajesh Sharma"
+                autoComplete="name"
                 required
-                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:border-orange-500 focus:bg-white outline-none"
+                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 placeholder-slate-400 focus:border-orange-500 focus:bg-white outline-none"
               />
             </div>
 
@@ -154,8 +177,9 @@ export default function Register() {
                 value={formData.email}
                 onChange={(e) => handleChange("email", e.target.value)}
                 placeholder="director@artisanwoodworks.com"
+                autoComplete="email"
                 required
-                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:border-orange-500 focus:bg-white outline-none"
+                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 placeholder-slate-400 focus:border-orange-500 focus:bg-white outline-none"
               />
             </div>
 
@@ -164,28 +188,50 @@ export default function Register() {
                 <label className="block text-[10px] font-extrabold text-slate-600 uppercase tracking-widest mb-1.5">
                   Password *
                 </label>
-                <input
-                  type="password"
-                  value={formData.password}
-                  onChange={(e) => handleChange("password", e.target.value)}
-                  placeholder="Min. 6 characters"
-                  required
-                  className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:border-orange-500 focus:bg-white outline-none"
-                />
+                <div className="relative">
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    value={formData.password}
+                    onChange={(e) => handleChange("password", e.target.value)}
+                    placeholder="Min. 6 characters"
+                    autoComplete="new-password"
+                    required
+                    className="w-full pl-4 pr-12 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 placeholder-slate-400 focus:border-orange-500 focus:bg-white outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((s) => !s)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors p-1 cursor-pointer"
+                  >
+                    {showPassword ? "👁️" : "👁️‍🗨️"}
+                  </button>
+                </div>
               </div>
 
               <div>
                 <label className="block text-[10px] font-extrabold text-slate-600 uppercase tracking-widest mb-1.5">
                   Confirm Password *
                 </label>
-                <input
-                  type="password"
-                  value={formData.confirmPassword}
-                  onChange={(e) => handleChange("confirmPassword", e.target.value)}
-                  placeholder="Repeat password"
-                  required
-                  className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:border-orange-500 focus:bg-white outline-none"
-                />
+                <div className="relative">
+                  <input
+                    type={showConfirmPassword ? "text" : "password"}
+                    value={formData.confirmPassword}
+                    onChange={(e) => handleChange("confirmPassword", e.target.value)}
+                    placeholder="Repeat password"
+                    autoComplete="new-password"
+                    required
+                    className="w-full pl-4 pr-12 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 placeholder-slate-400 focus:border-orange-500 focus:bg-white outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPassword((s) => !s)}
+                    aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors p-1 cursor-pointer"
+                  >
+                    {showConfirmPassword ? "👁️" : "👁️‍🗨️"}
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -216,8 +262,9 @@ export default function Register() {
                 value={formData.companyName}
                 onChange={(e) => handleChange("companyName", e.target.value)}
                 placeholder="e.g. Royal Heritage Handicrafts Pvt Ltd"
+                autoComplete="organization"
                 required
-                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:border-orange-500 focus:bg-white outline-none"
+                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 placeholder-slate-400 focus:border-orange-500 focus:bg-white outline-none"
               />
               <span className="text-[10px] text-slate-400 font-medium mt-1 block">
                 A unique, isolated tenant workspace will be generated automatically.
@@ -232,7 +279,7 @@ export default function Register() {
                 <select
                   value={formData.businessType}
                   onChange={(e) => handleChange("businessType", e.target.value)}
-                  className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:border-orange-500 focus:bg-white outline-none"
+                  className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 focus:border-orange-500 focus:bg-white outline-none"
                 >
                   <option value="Wooden Handicrafts & Furniture">Wooden Handicrafts & Furniture</option>
                   <option value="Brass & Metal Crafts">Brass & Metal Crafts</option>
@@ -250,7 +297,7 @@ export default function Register() {
                 <select
                   value={formData.currency}
                   onChange={(e) => handleChange("currency", e.target.value)}
-                  className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:border-orange-500 focus:bg-white outline-none"
+                  className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 focus:border-orange-500 focus:bg-white outline-none"
                 >
                   <option value="INR">Indian Rupee (INR ₹)</option>
                   <option value="USD">US Dollar (USD $)</option>
@@ -267,11 +314,12 @@ export default function Register() {
                   Contact Phone
                 </label>
                 <input
-                  type="text"
+                  type="tel"
                   value={formData.phone}
                   onChange={(e) => handleChange("phone", e.target.value)}
                   placeholder="+91 9876543210"
-                  className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:border-orange-500 focus:bg-white outline-none"
+                  autoComplete="tel"
+                  className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 placeholder-slate-400 focus:border-orange-500 focus:bg-white outline-none"
                 />
               </div>
 
@@ -284,7 +332,7 @@ export default function Register() {
                   value={formData.gstin}
                   onChange={(e) => handleChange("gstin", e.target.value.toUpperCase())}
                   placeholder="27ABCDE1234F1Z5"
-                  className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:border-orange-500 focus:bg-white outline-none uppercase"
+                  className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 placeholder-slate-400 focus:border-orange-500 focus:bg-white outline-none uppercase"
                 />
               </div>
 
@@ -297,7 +345,7 @@ export default function Register() {
                   value={formData.iec}
                   onChange={(e) => handleChange("iec", e.target.value.toUpperCase())}
                   placeholder="0512345678"
-                  className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:border-orange-500 focus:bg-white outline-none uppercase"
+                  className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 placeholder-slate-400 focus:border-orange-500 focus:bg-white outline-none uppercase"
                 />
               </div>
             </div>
