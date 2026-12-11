@@ -1,4 +1,4 @@
-import React from "react";
+import { useId } from "react";
 
 /**
  * Enterprise SaaS DatePicker Component
@@ -18,7 +18,8 @@ export default function DatePicker({
   className = "",
   ...props
 }) {
-  const inputId = id || (label ? `date-${label.toLowerCase().replace(/\s+/g, "-")}` : undefined);
+  const generatedId = useId();
+  const inputId = id || generatedId;
 
   return (
     <div className={`space-y-1.5 text-left ${className}`}>

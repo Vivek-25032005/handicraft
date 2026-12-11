@@ -1,4 +1,4 @@
-import React from "react";
+import { useId } from "react";
 
 /**
  * Enterprise SaaS SearchField Component
@@ -11,8 +11,10 @@ export default function SearchField({
   onClear = null,
   className = "",
   autoFocus = false,
-  id = "search-field",
+  id = undefined,
 }) {
+  const generatedId = useId();
+  const inputId = id || generatedId;
   return (
     <div className={`relative flex items-center min-w-[200px] w-full sm:w-72 ${className}`}>
       <span className="absolute left-3 text-[var(--text-muted)] pointer-events-none flex items-center">
@@ -22,7 +24,7 @@ export default function SearchField({
       </span>
 
       <input
-        id={id}
+        id={inputId}
         type="text"
         value={value}
         onChange={onChange}

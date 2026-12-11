@@ -1,4 +1,3 @@
-import React from "react";
 import EmptyState from "./EmptyState";
 
 /**
@@ -40,12 +39,13 @@ export default function DataTable({
       {/* Table Canvas with Responsive Scrolling */}
       <div className="rounded-3xl border overflow-hidden shadow-sm bg-[var(--bg-surface)] border-[var(--border-color)]">
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
+          <table className="w-full text-left border-collapse text-xs" aria-label="Data table">
             <thead>
               <tr className="border-b border-[var(--border-color)] bg-[var(--bg-secondary)] text-[var(--text-secondary)] font-black uppercase tracking-wider text-[10px]">
                 {columns.map((col, idx) => (
                   <th
                     key={col.key || idx}
+                    scope="col"
                     className={`py-3.5 px-4 whitespace-nowrap ${col.align === "right" ? "text-right" : col.align === "center" ? "text-center" : "text-left"} ${col.headerClassName || ""}`}
                   >
                     {col.label}

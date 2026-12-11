@@ -35,6 +35,14 @@ const generateTenantId = (companyName) => {
   return `${base}-${randomSuffix}`;
 };
 
+const validateDocId = (val, label = "ID") => {
+  const s = String(val || "").trim();
+  if (!s || !/^[a-zA-Z0-9_-]{1,128}$/.test(s)) {
+    throw new HttpsError("invalid-argument", `Invalid ${label} format.`);
+  }
+  return s;
+};
+
 const getFGBalanceKey = (productId, warehouseId) => {
   const cleanId = (productId || "").replace(/^fg_/, "");
   return `fg_${cleanId}_${warehouseId}`;
@@ -2321,9 +2329,10 @@ export const postSalesDispatch = onCall(async (request) => {
     throw new HttpsError("invalid-argument", "salesOrderId, items, and idempotencyKey are required.");
   }
 
-  const safeKey = idempotencyKey.trim();
+  const safeKey = validateDocId(idempotencyKey, "idempotencyKey");
+  const safeOrderId = validateDocId(salesOrderId, "salesOrderId");
   const dispatchRef = db.doc(`tenants/${tenantId}/dispatches/${safeKey}`);
-  const soRef = db.doc(`tenants/${tenantId}/salesOrders/${salesOrderId}`);
+  const soRef = db.doc(`tenants/${tenantId}/salesOrders/${safeOrderId}`);
 
   try {
     const result = await db.runTransaction(async (transaction) => {

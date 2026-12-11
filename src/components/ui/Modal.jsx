@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import { useEffect, useId } from "react";
 
 /**
  * Enterprise SaaS Accessible Modal Component
@@ -12,14 +12,17 @@ export default function Modal({
   children,
   footer = null,
   size = "lg",
+  closeDisabled = false,
   className = "",
 }) {
+  const titleId = useId();
+
   // ESC key listener & body scroll lock
   useEffect(() => {
     if (!isOpen) return;
 
     function handleKeyDown(e) {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && !closeDisabled) onClose();
     }
 
     document.addEventListener("keydown", handleKeyDown);
@@ -29,7 +32,7 @@ export default function Modal({
       document.removeEventListener("keydown", handleKeyDown);
       document.body.style.overflow = "";
     };
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, closeDisabled]);
 
   if (!isOpen) return null;
 
@@ -46,12 +49,15 @@ export default function Modal({
     <div
       role="dialog"
       aria-modal="true"
+      aria-labelledby={titleId}
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 overflow-y-auto bg-black/70 backdrop-blur-sm animate-in fade-in duration-200"
     >
       {/* Click backdrop to close */}
       <div
         className="fixed inset-0 -z-10"
-        onClick={onClose}
+        onClick={() => {
+          if (!closeDisabled) onClose();
+        }}
         aria-hidden="true"
       />
 
@@ -63,7 +69,7 @@ export default function Modal({
         {/* Header */}
         <div className="flex items-start justify-between p-4 sm:p-6 border-b border-[var(--border-subtle)] flex-shrink-0">
           <div className="min-w-0 pr-4">
-            <h2 className="text-base sm:text-lg font-black text-[var(--text-primary)] tracking-tight">
+            <h2 id={titleId} className="text-base sm:text-lg font-black text-[var(--text-primary)] tracking-tight">
               {title}
             </h2>
             {subtitle && (
@@ -75,6 +81,7 @@ export default function Modal({
 
           <button
             type="button"
+            disabled={closeDisabled}
             onClick={onClose}
             aria-label="Close dialog"
             className="w-8 h-8 rounded-xl flex items-center justify-center border transition-colors cursor-pointer text-[var(--text-secondary)] hover:text-[var(--text-primary)] bg-[var(--bg-secondary)] hover:bg-[var(--border-color)] border-[var(--border-color)] flex-shrink-0"

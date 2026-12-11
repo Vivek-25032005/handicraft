@@ -1,4 +1,3 @@
-import React from "react";
 import Modal from "./Modal";
 import Button from "./Button";
 
@@ -21,6 +20,7 @@ export default function ConfirmDialog({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
+      closeDisabled={loading}
       title={title}
       size="sm"
       footer={

@@ -494,9 +494,11 @@ export default function Sidebar({ collapsed, mobileOpen, onClose }) {
               <div key={group.id} className="space-y-1">
                 {/* Group Heading */}
                 {!collapsed && (
-                  <div
+                  <button
+                    type="button"
+                    aria-expanded={!isCollapsed}
                     onClick={() => toggleSection(group.id)}
-                    className="flex items-center justify-between px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer rounded-lg transition-colors group"
+                    className="w-full flex items-center justify-between px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer rounded-lg transition-colors group"
                   >
                     <div className="flex items-center gap-1.5">
                       <span>{group.icon}</span>
@@ -518,7 +520,7 @@ export default function Sidebar({ collapsed, mobileOpen, onClose }) {
                         clipRule="evenodd"
                       />
                     </svg>
-                  </div>
+                  </button>
                 )}
 
                 {/* Group Links */}

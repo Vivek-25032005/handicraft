@@ -1,4 +1,4 @@
-import { doc, getDoc, collection, getDocs, query, where } from "firebase/firestore";
+import { doc, getDoc, collection, getCountFromServer, query, where } from "firebase/firestore";
 import { httpsCallable } from "firebase/functions";
 import { db, functions } from "./firebase.js";
 import { generateIdempotencyKey } from "./inventoryService.js";
@@ -146,25 +146,35 @@ export async function getCompanySubscription(tenantId) {
  */
 export async function getPlanUsage(tenantId) {
   try {
-    const [staffSnap, whSnap, prodSnap, orderSnap] = await Promise.all([
-      getDocs(collection(db, "tenants", tenantId, "staff")),
-      getDocs(collection(db, "tenants", tenantId, "warehouses")),
-      getDocs(collection(db, "tenants", tenantId, "products")),
-      getDocs(collection(db, "tenants", tenantId, "salesOrders"))
+    const startOfMonth = new Date();
+    startOfMonth.setDate(1);
+    startOfMonth.setHours(0, 0, 0, 0);
+    const startOfMonthIso = startOfMonth.toISOString();
+
+    const [staffCountSnap, whCountSnap, prodCountSnap, orderCountSnap, tenantDoc] = await Promise.all([
+      getCountFromServer(collection(db, "tenants", tenantId, "staff")),
+      getCountFromServer(collection(db, "tenants", tenantId, "warehouses")),
+      getCountFromServer(collection(db, "tenants", tenantId, "products")),
+      getCountFromServer(
+        query(
+          collection(db, "tenants", tenantId, "salesOrders"),
+          where("createdAt", ">=", startOfMonthIso)
+        )
+      ),
+      getDoc(doc(db, "tenants", tenantId))
     ]);
 
-    const tenantDoc = await getDoc(doc(db, "tenants", tenantId));
     const currentPlanId = tenantDoc.data()?.plan || "Trial";
     const limits = SUBSCRIPTION_PLANS[currentPlanId] || SUBSCRIPTION_PLANS.Trial;
 
     const usage = {
-      staffCount: staffSnap.size,
+      staffCount: staffCountSnap.data().count,
       maxStaff: limits.maxStaff,
-      warehouseCount: whSnap.size,
+      warehouseCount: whCountSnap.data().count,
       maxWarehouses: limits.maxWarehouses,
-      productCount: prodSnap.size,
+      productCount: prodCountSnap.data().count,
       maxProducts: limits.maxProducts,
-      ordersThisMonth: orderSnap.size,
+      ordersThisMonth: orderCountSnap.data().count,
       maxMonthlyOrders: limits.maxMonthlyOrders
     };
 
