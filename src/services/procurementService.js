@@ -35,8 +35,8 @@ export async function getPurchaseRequisitions(tenantId, filters = {}) {
     }
     return reqs;
   } catch (err) {
-    console.error("Error fetching purchase requisitions:", err);
-    return [];
+    console.error("Firestore query failed:", err);
+    throw err;
   }
 }
 
@@ -89,8 +89,8 @@ export async function getPurchaseOrders(tenantId, filters = {}) {
     }
     return pos;
   } catch (err) {
-    console.error("Error fetching purchase orders:", err);
-    return [];
+    console.error("Firestore query failed:", err);
+    throw err;
   }
 }
 
@@ -184,8 +184,8 @@ export async function getGoodsReceiptNotes(tenantId, poId = null) {
     const snap = await getDocs(q);
     return snap.docs.map(d => ({ id: d.id, ...d.data() }));
   } catch (err) {
-    console.error("Error fetching GRNs:", err);
-    return [];
+    console.error("Firestore query failed:", err);
+    throw err;
   }
 }
 
@@ -216,7 +216,7 @@ export async function getPurchaseReturns(tenantId) {
     const snap = await getDocs(q);
     return snap.docs.map(d => ({ id: d.id, ...d.data() }));
   } catch (err) {
-    console.error("Error fetching purchase returns:", err);
-    return [];
+    console.error("Firestore query failed:", err);
+    throw err;
   }
 }

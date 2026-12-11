@@ -12,12 +12,14 @@ export default function StatCard({
   trend = null,
   trendDirection = "up",
   color = "blue",
+  accent: accentProp = null,
   active = false,
   onClick = null,
   className = "",
 }) {
   const colorAccents = {
     blue: "text-blue-600 dark:text-blue-400 bg-blue-500/10 border-blue-500/20",
+    primary: "text-blue-600 dark:text-blue-400 bg-blue-500/10 border-blue-500/20",
     orange: "text-orange-600 dark:text-orange-400 bg-orange-500/10 border-orange-500/20",
     emerald: "text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/20",
     purple: "text-purple-600 dark:text-purple-400 bg-purple-500/10 border-purple-500/20",
@@ -25,7 +27,7 @@ export default function StatCard({
     amber: "text-amber-600 dark:text-amber-400 bg-amber-500/10 border-amber-500/20",
   };
 
-  const accent = colorAccents[color] || colorAccents.blue;
+  const accent = colorAccents[accentProp || color] || colorAccents.blue;
 
   return (
     <div

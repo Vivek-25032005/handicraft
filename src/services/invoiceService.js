@@ -36,8 +36,8 @@ export async function getInvoices(tenantId, filters = {}) {
     }
     return list;
   } catch (err) {
-    console.error("Error fetching invoices:", err);
-    return [];
+    console.error("Firestore query failed:", err);
+    throw err;
   }
 }
 
@@ -66,8 +66,8 @@ export async function getCreditNotes(tenantId) {
     const snap = await getDocs(q);
     return snap.docs.map(d => ({ id: d.id, ...d.data() }));
   } catch (err) {
-    console.error("Error fetching credit notes:", err);
-    return [];
+    console.error("Firestore query failed:", err);
+    throw err;
   }
 }
 
@@ -102,8 +102,8 @@ export async function getDebitNotes(tenantId) {
     const snap = await getDocs(q);
     return snap.docs.map(d => ({ id: d.id, ...d.data() }));
   } catch (err) {
-    console.error("Error fetching debit notes:", err);
-    return [];
+    console.error("Firestore query failed:", err);
+    throw err;
   }
 }
 

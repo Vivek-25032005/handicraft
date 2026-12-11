@@ -41,8 +41,8 @@ export async function getCustomers(tenantId, filters = {}) {
     }
     return list;
   } catch (err) {
-    console.error("Error fetching customers:", err);
-    return [];
+    console.error("Firestore query failed:", err);
+    throw err;
   }
 }
 

@@ -30,8 +30,8 @@ export async function getReceivables(tenantId) {
     const snap = await getDocs(q);
     return snap.docs.map(d => ({ id: d.id, ...d.data() }));
   } catch (err) {
-    console.error("Error fetching receivables:", err);
-    return [];
+    console.error("Firestore query failed:", err);
+    throw err;
   }
 }
 
@@ -43,8 +43,8 @@ export async function getPayables(tenantId) {
     const snap = await getDocs(q);
     return snap.docs.map(d => ({ id: d.id, ...d.data() }));
   } catch (err) {
-    console.error("Error fetching payables:", err);
-    return [];
+    console.error("Firestore query failed:", err);
+    throw err;
   }
 }
 
@@ -56,8 +56,8 @@ export async function getPayments(tenantId) {
     const snap = await getDocs(q);
     return snap.docs.map(d => ({ id: d.id, ...d.data() }));
   } catch (err) {
-    console.error("Error fetching payments:", err);
-    return [];
+    console.error("Firestore query failed:", err);
+    throw err;
   }
 }
 

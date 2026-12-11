@@ -45,7 +45,7 @@ export default function Invoices() {
   const [invoiceType, setInvoiceType] = useState("TAX_INVOICE");
   const [placeOfSupply, setPlaceOfSupply] = useState("");
   const [exportMethod, setExportMethod] = useState("LUT_BOND");
-  const [lutNumber, setLutNumber] = useState("AD080126001928K");
+  const [lutNumber, setLutNumber] = useState(tenant?.lutNumber || "");
   const [generating, setGenerating] = useState(false);
 
   // Credit Note Modal
@@ -96,11 +96,11 @@ export default function Invoices() {
 
       const exportDetails = isExport ? {
         exportMethod,
-        lutNumber: exportMethod === "LUT_BOND" ? lutNumber : "",
-        iecNumber: "0812039281",
-        portOfLoading: so?.portOfLoading || "Mundra Port",
-        portOfDischarge: so?.portOfDischarge || "Los Angeles, CA",
-        buyerCountry: so?.customerName ? "United States" : "Overseas"
+        lutNumber: exportMethod === "LUT_BOND" ? (lutNumber || tenant?.lutNumber || "") : "",
+        iecNumber: tenant?.iecCode || tenant?.iec || "",
+        portOfLoading: so?.portOfLoading || tenant?.portOfExport || "Mundra Port",
+        portOfDischarge: so?.portOfDischarge || "",
+        buyerCountry: so?.buyerCountry || "Overseas"
       } : null;
 
       const res = await generateTaxInvoice({
@@ -423,7 +423,9 @@ export default function Invoices() {
                   className="w-full mt-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-slate-200 text-xs font-bold"
                 >
                   <option value="">-- Choose Sales Order --</option>
-                  {salesOrders.map(s => (
+                  {salesOrders
+                    .filter(s => !["DRAFT", "CANCELLED"].includes(s.status))
+                    .map(s => (
                     <option key={s.id} value={s.id}>
                       {s.orderNumber} - {s.customerName} ({s.orderType} / {s.currency} {s.totalAmount})
                     </option>

@@ -58,8 +58,8 @@ export async function getProductionCostReports(tenantId, orderId = null) {
     }
     const snap = await getDocs(q);
     return snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-  } catch (error) {
-    console.error("Error fetching production cost reports:", error);
-    return [];
+  } catch (err) {
+    console.error("Firestore query failed:", err);
+    throw err;
   }
 }

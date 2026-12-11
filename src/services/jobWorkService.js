@@ -169,8 +169,8 @@ export async function getJobWorkReceipts(tenantId, jobWorkOrderId = null) {
     }
     const snap = await getDocs(q);
     return snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-  } catch (error) {
-    console.error("Error fetching job work receipts:", error);
-    return [];
+  } catch (err) {
+    console.error("Firestore query failed:", err);
+    throw err;
   }
 }

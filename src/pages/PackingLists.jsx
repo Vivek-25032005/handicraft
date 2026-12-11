@@ -42,22 +42,22 @@ export default function PackingLists() {
   const [newPackingList, setNewPackingList] = useState({
     salesOrderId: "",
     shippingMarks: "MADE IN INDIA / FRAGILE / TOP",
-    portOfLoading: "INIXY1 - Mundra Port",
+    portOfLoading: tenant?.portOfExport || "Mundra Port",
     portOfDischarge: "",
-    destinationCountry: "United States",
+    destinationCountry: "",
     notes: "",
     cartons: [
       {
-        cartonRange: "C-01 to C-10",
-        cartonCount: 10,
-        packageType: "7-Ply Heavy Corrugated Carton",
-        productDescription: "Handcrafted Blue Pottery Ceramic Vases",
-        piecesPerCarton: 12,
-        lengthCm: 50,
-        widthCm: 40,
-        heightCm: 30,
-        netWeightPerCartonKg: 14.5,
-        grossWeightPerCartonKg: 16.0
+        cartonRange: "C-01",
+        cartonCount: 1,
+        packageType: "Corrugated Carton",
+        productDescription: "",
+        piecesPerCarton: 1,
+        lengthCm: 0,
+        widthCm: 0,
+        heightCm: 0,
+        netWeightPerCartonKg: 0,
+        grossWeightPerCartonKg: 0
       }
     ]
   });

@@ -490,8 +490,16 @@ export default function Purchases() {
                     <td className="py-3 px-4 text-right">
                       {canManage && r.status === "SUBMITTED" && (
                         <button
-                          onClick={() => updatePurchaseRequisitionStatus(tenantId, r.id, "APPROVED")}
-                          className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition"
+                          onClick={async () => {
+                            try {
+                              await updatePurchaseRequisitionStatus(tenantId, r.id, "APPROVED");
+                              setSuccessToast(`Requisition #${r.reqNumber || r.id.slice(0, 8)} approved.`);
+                              loadData();
+                            } catch (err) {
+                              setErrorToast(err.message || "Failed to approve requisition.");
+                            }
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition cursor-pointer"
                         >
                           Approve
                         </button>
@@ -765,9 +773,12 @@ export default function Purchases() {
                           required
                           value={item.quantityAccepted}
                           onChange={(e) => {
-                            const updated = [...grnItems];
-                            updated[idx].quantityAccepted = Number(e.target.value);
-                            setGrnItems(updated);
+                            const acc = Math.max(0, Number(e.target.value) || 0);
+                            setGrnItems(prev => prev.map((row, i) => i === idx ? {
+                              ...row,
+                              quantityAccepted: acc,
+                              quantityReceived: acc + (Number(row.quantityRejected) || 0)
+                            } : row));
                           }}
                           className="w-full bg-slate-900 border border-slate-800 rounded px-2 py-1 text-emerald-400 font-bold"
                         />
@@ -779,9 +790,12 @@ export default function Purchases() {
                           min="0"
                           value={item.quantityRejected}
                           onChange={(e) => {
-                            const updated = [...grnItems];
-                            updated[idx].quantityRejected = Number(e.target.value);
-                            setGrnItems(updated);
+                            const rej = Math.max(0, Number(e.target.value) || 0);
+                            setGrnItems(prev => prev.map((row, i) => i === idx ? {
+                              ...row,
+                              quantityRejected: rej,
+                              quantityReceived: (Number(row.quantityAccepted) || 0) + rej
+                            } : row));
                           }}
                           className="w-full bg-slate-900 border border-slate-800 rounded px-2 py-1 text-rose-400 font-bold"
                         />

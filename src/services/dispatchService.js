@@ -25,8 +25,8 @@ export async function getDispatches(tenantId) {
     const snap = await getDocs(q);
     return snap.docs.map(d => ({ id: d.id, ...d.data() }));
   } catch (err) {
-    console.error("Error fetching dispatches:", err);
-    return [];
+    console.error("Firestore query failed:", err);
+    throw err;
   }
 }
 

@@ -7,9 +7,10 @@ import React from "react";
 export default function LoadingSkeleton({
   type = "table",
   count = 3,
+  rows = null,
   className = "",
 }) {
-  const items = Array.from({ length: count });
+  const items = Array.from({ length: rows ?? count });
 
   if (type === "stat") {
     return (

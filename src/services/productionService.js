@@ -195,9 +195,9 @@ export async function getProductionConsumption(tenantId, orderId = null) {
     }
     const snap = await getDocs(q);
     return snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-  } catch (error) {
-    console.error("Error fetching production consumption:", error);
-    return [];
+  } catch (err) {
+    console.error("Firestore query failed:", err);
+    throw err;
   }
 }
 
@@ -285,9 +285,9 @@ export async function getProductionTasks(tenantId, orderId = null) {
     }
     const snap = await getDocs(q);
     return snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-  } catch (error) {
-    console.error("Error fetching production tasks:", error);
-    return [];
+  } catch (err) {
+    console.error("Firestore query failed:", err);
+    throw err;
   }
 }
 

@@ -32,7 +32,7 @@ export function calculateCartonGroupTotals(cartons = []) {
   let totalCbm = 0;
 
   for (const c of cartons) {
-    const count = Number(c.cartonCount) || 1;
+    const count = Math.max(0, Number(c.cartonCount) || 0);
     const singleCbm = calculateSingleCartonCBM(c.lengthCm, c.widthCm, c.heightCm);
     const lineCbm = Number((singleCbm * count).toFixed(4));
 
@@ -65,8 +65,8 @@ export async function getPackingLists(tenantId) {
     const snap = await getDocs(q);
     return snap.docs.map(d => ({ id: d.id, ...d.data() }));
   } catch (err) {
-    console.error("Error fetching packing lists:", err);
-    return [];
+    console.error("Firestore query failed:", err);
+    throw err;
   }
 }
 

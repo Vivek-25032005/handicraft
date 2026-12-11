@@ -141,9 +141,9 @@ export async function getArtisanWorkLogs(tenantId, artisanId = null) {
     }
     const snap = await getDocs(q);
     return snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-  } catch (error) {
-    console.error("Error fetching artisan work logs:", error);
-    return [];
+  } catch (err) {
+    console.error("Firestore query failed:", err);
+    throw err;
   }
 }
 
@@ -209,8 +209,8 @@ export async function getArtisanSettlements(tenantId, artisanId = null) {
     }
     const snap = await getDocs(q);
     return snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-  } catch (error) {
-    console.error("Error fetching artisan settlements:", error);
-    return [];
+  } catch (err) {
+    console.error("Firestore query failed:", err);
+    throw err;
   }
 }

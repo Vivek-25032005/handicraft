@@ -50,8 +50,8 @@ export async function getSalesOrders(tenantId, filters = {}) {
     }
     return list;
   } catch (err) {
-    console.error("Error fetching sales orders:", err);
-    return [];
+    console.error("Firestore query failed:", err);
+    throw err;
   }
 }
 

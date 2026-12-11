@@ -42,8 +42,8 @@ export async function getQuotations(tenantId, filters = {}) {
     }
     return list;
   } catch (err) {
-    console.error("Error fetching quotations:", err);
-    return [];
+    console.error("Firestore query failed:", err);
+    throw err;
   }
 }
 

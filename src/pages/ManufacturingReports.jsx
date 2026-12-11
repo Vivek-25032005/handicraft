@@ -42,9 +42,7 @@ export default function ManufacturingReports() {
   const [purchaseOrders, setPurchaseOrders] = useState([]);
   const [customers, setCustomers] = useState([]);
 
-  // Filters
-  const [dateRange, setDateRange] = useState("ALL"); // 'ALL' | 'THIS_MONTH' | 'LAST_30'
-  const [searchTerm, setSearchTerm] = useState("");
+  const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
     if (!tenantId) return;
@@ -96,23 +94,25 @@ export default function ManufacturingReports() {
       setCustomers(custData);
     } catch (err) {
       console.error("Error loading report data:", err);
+      setLoadError(err.message || "Failed to load report data.");
     } finally {
       setLoading(false);
     }
   };
 
-  // ── CSV Export Utility
+  // ── CSV Export Utility (Blob-based so '#' and special chars don't truncate)
   const exportToCsv = (filename, headers, rows) => {
     const csvContent =
-      "data:text/csv;charset=utf-8," +
-      [headers.join(","), ...rows.map(e => e.map(val => `"${String(val).replace(/"/g, '""')}"`).join(","))].join("\n");
-    const encodedUri = encodeURI(csvContent);
+      [headers.join(","), ...rows.map(e => e.map(val => `"${String(val ?? "").replace(/"/g, '""')}"`).join(","))].join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
+    link.href = url;
     link.setAttribute("download", `${filename}_${new Date().toISOString().slice(0, 10)}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   // ── Computations for Reports
@@ -171,14 +171,13 @@ export default function ManufacturingReports() {
   }
   const vendorSpendList = Object.values(vendorSpendMap);
 
-  // 6. Order Profitability (Sales Price vs BOM Estimated Cost)
+  // 6. Order Profitability (Sales Price vs Recorded Cost)
   const orderProfitabilityList = salesOrders.map(so => {
     const sellingPrice = Number(so.totalAmount) || 0;
-    // Estimate cost at 65% of order value unless line item bomCost is present
     const estCost = (so.items || []).reduce((acc, item) => {
-      const itemCost = Number(item.estimatedUnitCost || item.costPrice || (item.unitPrice ? item.unitPrice * 0.6 : 0));
+      const itemCost = Number(item.estimatedUnitCost || item.costPrice || 0);
       return acc + (itemCost * (Number(item.quantity) || 1));
-    }, 0) || (sellingPrice * 0.65);
+    }, 0);
 
     const grossProfit = Number((sellingPrice - estCost).toFixed(2));
     const marginPct = sellingPrice > 0 ? Number(((grossProfit / sellingPrice) * 100).toFixed(1)) : 0;
@@ -211,6 +210,13 @@ export default function ManufacturingReports() {
           </Button>
         }
       />
+
+      {loadError && (
+        <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs flex justify-between items-center">
+          <span className="font-medium">⚠️ {loadError}</span>
+          <button onClick={() => setLoadError("")} className="font-bold hover:opacity-80 cursor-pointer">✕</button>
+        </div>
+      )}
 
       {/* ── Valuation Metric Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
