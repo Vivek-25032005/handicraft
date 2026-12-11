@@ -1,10 +1,9 @@
-import React, { Suspense, lazy } from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Suspense, lazy } from 'react';
+import { Routes, Route } from 'react-router-dom';
 
 // Public Auth Pages (Lazy Loaded)
 const Login = lazy(() => import('../pages/Login'));
 const Register = lazy(() => import('../pages/Register'));
-const CustomerMenu = lazy(() => import('../pages/CustomerMenu'));
 
 // Core & Manufacturing ERP Pages (Code-Split on Demand)
 const Dashboard = lazy(() => import('../pages/Dashboard'));
@@ -40,18 +39,9 @@ const ManufacturingReports = lazy(() => import('../pages/ManufacturingReports'))
 const SubscriptionPlans = lazy(() => import('../pages/SubscriptionPlans'));
 const PlatformSuperAdmin = lazy(() => import('../pages/PlatformSuperAdmin'));
 
-// Legacy compatibility routes
-const PosBilling = lazy(() => import('../pages/POSBilling'));
-const OrdersManagement = lazy(() => import('../pages/Orders'));
-const KitchenDisplay = lazy(() => import('../pages/KitchenDisplay'));
-const MenuManagement = lazy(() => import('../pages/Menu'));
-const CustomersManagement = lazy(() => import('../pages/Customer'));
-const ReportsAnalytics = lazy(() => import('../pages/Reports'));
+// Administration & Settings (Lazy Loaded)
 const Settings = lazy(() => import('../pages/Settings'));
-const ReceiptPreview = lazy(() => import('../pages/Receipt'));
 const StaffManagement = lazy(() => import('../pages/Staff'));
-const TableManagement = lazy(() => import('../pages/Tables'));
-const StudentVerification = lazy(() => import('../pages/StudentVerification'));
 
 // Layout & Protected Guards
 import MainLayout from '../layouts/MainLayout';
@@ -79,9 +69,6 @@ export default function AppRoutes() {
                 {/* ── Public Auth Routes ── */}
                 <Route path="/login" element={<Login />} />
                 <Route path="/register" element={<Register />} />
-
-                {/* Public Customer Preview */}
-                <Route path="/customer-menu" element={<CustomerMenu />} />
 
                 {/* ── Multi-Tenant Protected Application Routes ── */}
                 <Route path="/" element={
@@ -125,18 +112,9 @@ export default function AppRoutes() {
                     <Route path="subscription-plans" element={<SubscriptionPlans />} />
                     <Route path="platform-admin" element={<PlatformSuperAdmin />} />
 
-                    {/* Secondary & Backwards-Compatible Views */}
-                    <Route path="pos-billing" element={<PosBilling />} />
-                    <Route path="orders" element={<OrdersManagement />} />
-                    <Route path="kitchen" element={<KitchenDisplay />} />
-                    <Route path="menu" element={<MenuManagement />} />
-                    <Route path="customers" element={<CustomersManagement />} />
-                    <Route path="reports" element={<ReportsAnalytics />} />
+                    {/* Administration & Settings */}
                     <Route path="settings" element={<Settings />} />
-                    <Route path="receipt-preview" element={<ReceiptPreview />} />
                     <Route path="staff" element={<StaffManagement />} />
-                    <Route path="tables" element={<TableManagement />} />
-                    <Route path="student-verification" element={<StudentVerification />} />
                 </Route>
 
                 {/* 404 Route */}

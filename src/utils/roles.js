@@ -75,47 +75,44 @@ export const ROLE_CONFIG = {
 // Accessible pages per role
 export const ROLE_PAGE_PERMISSIONS = {
   Owner: [
-    "dashboard", "production-dashboard", "production-orders", "shop-floor", 
+    "dashboard", "production-dashboard", "production-orders", "shop-floor",
     "artisans", "job-work", "quality-control", "finished-goods", "production-costing",
     "purchases", "buyers", "quotations", "sales-orders", "invoices", "packing-lists", "dispatch", "payments",
     "manufacturing-reports", "subscription-plans", "platform-admin",
-    "products", "raw-materials", "suppliers", "warehouses", 
-    "inventory", "bom", "pos-billing", "orders", "kitchen", "menu", 
-    "customers", "reports", "settings", "staff", "receipt-preview"
+    "products", "raw-materials", "suppliers", "warehouses",
+    "inventory", "bom", "settings", "staff"
   ],
   Admin: [
-    "dashboard", "production-dashboard", "production-orders", "shop-floor", 
+    "dashboard", "production-dashboard", "production-orders", "shop-floor",
     "artisans", "job-work", "quality-control", "finished-goods", "production-costing",
     "purchases", "buyers", "quotations", "sales-orders", "invoices", "packing-lists", "dispatch", "payments",
     "manufacturing-reports", "subscription-plans", "platform-admin",
-    "products", "raw-materials", "suppliers", "warehouses", 
-    "inventory", "bom", "pos-billing", "orders", "kitchen", "menu", 
-    "customers", "reports", "settings", "staff", "receipt-preview"
+    "products", "raw-materials", "suppliers", "warehouses",
+    "inventory", "bom", "settings", "staff"
   ],
   Manager: [
-    "dashboard", "production-dashboard", "production-orders", "shop-floor", 
+    "dashboard", "production-dashboard", "production-orders", "shop-floor",
     "artisans", "job-work", "quality-control", "finished-goods", "production-costing",
     "purchases", "buyers", "quotations", "sales-orders", "invoices", "packing-lists", "dispatch", "payments",
     "manufacturing-reports",
-    "products", "raw-materials", "suppliers", "warehouses", 
-    "inventory", "bom", "pos-billing", "orders", "kitchen", 
-    "customers", "reports", "receipt-preview"
+    "products", "raw-materials", "suppliers", "warehouses",
+    "inventory", "bom"
   ],
   Production: [
-    "dashboard", "production-dashboard", "production-orders", "shop-floor", 
+    "dashboard", "production-dashboard", "production-orders", "shop-floor",
     "artisans", "job-work", "quality-control", "finished-goods", "production-costing",
     "purchases", "packing-lists", "manufacturing-reports",
-    "bom", "products", "raw-materials", "inventory", "orders", "kitchen"
+    "bom", "products", "raw-materials", "inventory"
   ],
   Inventory: [
     "dashboard", "purchases", "finished-goods", "inventory", "raw-materials", "warehouses", "products", "suppliers", "production-orders", "dispatch", "packing-lists", "manufacturing-reports"
   ],
   Sales: [
     "dashboard", "buyers", "quotations", "sales-orders", "invoices", "packing-lists", "dispatch", "payments", "manufacturing-reports",
-    "finished-goods", "products", "pos-billing", "orders", "customers", "receipt-preview"
+    "finished-goods", "products"
   ],
   Accounts: [
-    "dashboard", "invoices", "payments", "purchases", "sales-orders", "production-costing", "artisans", "job-work", "inventory", "suppliers", "pos-billing", "orders", "customers", "reports", "manufacturing-reports", "receipt-preview"
+    "dashboard", "invoices", "payments", "purchases", "sales-orders", "production-costing", "artisans", "job-work", "inventory", "suppliers", "manufacturing-reports"
   ]
 };
 

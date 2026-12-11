@@ -1,4 +1,4 @@
-import React from "react";
+import { useId } from "react";
 
 /**
  * Enterprise SaaS Select Dropdown Component
@@ -20,7 +20,8 @@ export default function Select({
   containerClassName = "",
   ...props
 }) {
-  const selectId = id || name || `select-${Math.random().toString(36).substr(2, 9)}`;
+  const generatedId = useId();
+  const selectId = id || name || generatedId;
 
   return (
     <div className={`flex flex-col gap-1 text-left ${containerClassName}`}>

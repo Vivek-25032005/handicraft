@@ -463,7 +463,7 @@ export default function SubscriptionPlans() {
                 <div className="flex justify-between pt-2 border-t border-slate-800 text-sm">
                   <span className="font-bold text-slate-300">Total Due:</span>
                   <span className="font-mono font-black text-amber-400">
-                    ₹{(billingCycle === "yearly" ? SUBSCRIPTION_PLANS[selectedPlanForCheckout]?.priceYearlyInr : SUBSCRIPTION_PLANS[selectedPlanForCheckout]?.priceMonthlyInr).toLocaleString("en-IN")}
+                    ₹{((billingCycle === "yearly" ? SUBSCRIPTION_PLANS[selectedPlanForCheckout]?.priceYearlyInr : SUBSCRIPTION_PLANS[selectedPlanForCheckout]?.priceMonthlyInr) ?? 0).toLocaleString("en-IN")}
                   </span>
                 </div>
               </div>
