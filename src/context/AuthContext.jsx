@@ -29,7 +29,8 @@ export const AuthProvider = ({ children }) => {
               email: user.email,
               displayName: user.displayName || user.email,
               tenantId: tokenResult.claims?.tenantId || null,
-              role: tokenResult.claims?.role || "Owner",
+              role: tokenResult.claims?.isSuperAdmin ? "SuperAdmin" : (tokenResult.claims?.role || null),
+              isSuperAdmin: !!tokenResult.claims?.isSuperAdmin,
               status: "active"
             };
           }
@@ -109,7 +110,7 @@ export const AuthProvider = ({ children }) => {
     return authService.resetPassword(email);
   };
 
-  const role = userProfile?.role || "Owner";
+  const role = userProfile?.isSuperAdmin ? "SuperAdmin" : (userProfile?.role || null);
   const tenantId = userProfile?.tenantId || tenant?.id || null;
 
   const hasRole = (allowedRoles) => {

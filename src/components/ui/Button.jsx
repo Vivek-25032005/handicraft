@@ -29,7 +29,7 @@ export default function Button({
 
   const variantClasses = {
     primary:
-      "bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white shadow-md shadow-blue-500/20 focus:ring-blue-500 dark:from-blue-500 dark:to-indigo-500 dark:text-slate-950",
+      "bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white shadow-md shadow-blue-500/20 focus:ring-blue-500",
     secondary:
       "bg-[var(--bg-secondary)] hover:bg-[var(--border-color)] text-[var(--text-primary)] border border-[var(--border-color)] focus:ring-[var(--border-color)]",
     outline:

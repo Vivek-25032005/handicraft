@@ -159,7 +159,7 @@ export default function MainLayout() {
           z-index: 190;
         }
 
-        @media (max-width: 900px) {
+        @media (max-width: 1023px) {
           .layout-backdrop.show {
             display: block;
           }

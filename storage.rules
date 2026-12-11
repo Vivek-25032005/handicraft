@@ -7,29 +7,38 @@ service firebase.storage {
       allow read, write: if false;
     }
 
-    // Helper: Verify tenant isolation
+    // Helper: Verify tenant isolation & role
     function isTenantUser(tenantId) {
       return request.auth != null && (
         ('tenantId' in request.auth.token && request.auth.token.tenantId == tenantId) ||
+        ('isSuperAdmin' in request.auth.token && request.auth.token.isSuperAdmin == true) ||
         ('isPlatformAdmin' in request.auth.token && request.auth.token.isPlatformAdmin == true)
+      );
+    }
+
+    function canWriteTenantFiles(tenantId) {
+      return isTenantUser(tenantId) && (
+        ('isSuperAdmin' in request.auth.token && request.auth.token.isSuperAdmin == true) ||
+        ('role' in request.auth.token && request.auth.token.role in ['Owner', 'Admin', 'Manager', 'Production', 'Inventory', 'Sales', 'Accounts'])
       );
     }
 
     // Tenant-isolated product images
     match /tenants/{tenantId}/products/{fileName} {
       allow read: if isTenantUser(tenantId);
-      allow write: if isTenantUser(tenantId)
+      allow write: if canWriteTenantFiles(tenantId)
                    && request.resource.size < 5 * 1024 * 1024
-                   && request.resource.contentType.matches('image/.*');
-      allow delete: if isTenantUser(tenantId);
+                   && request.resource.contentType.matches('image/(jpeg|png|webp|gif)');
+      allow delete: if canWriteTenantFiles(tenantId);
     }
 
     // Tenant-isolated raw materials & documents
     match /tenants/{tenantId}/documents/{fileName} {
       allow read: if isTenantUser(tenantId);
-      allow write: if isTenantUser(tenantId)
-                   && request.resource.size < 10 * 1024 * 1024;
-      allow delete: if isTenantUser(tenantId);
+      allow write: if canWriteTenantFiles(tenantId)
+                   && request.resource.size < 10 * 1024 * 1024
+                   && request.resource.contentType.matches('(application/pdf|image/(jpeg|png|webp)|text/csv)');
+      allow delete: if canWriteTenantFiles(tenantId);
     }
   }
 }

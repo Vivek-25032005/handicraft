@@ -120,6 +120,10 @@ export async function convertQuotationToSalesOrder(tenantId, quoteId, user = nul
   if (!snap.exists()) throw new Error("Quotation not found.");
   const quote = snap.data();
 
+  if (quote.status === "CONVERTED_TO_SO") {
+    throw new Error(`Quotation #${quote.quoteNumber} has already been converted to a Sales Order.`);
+  }
+
   // Create Sales Order from Quotation snapshot
   const soPayload = {
     orderType: quote.customerType || "DOMESTIC",
@@ -134,12 +138,13 @@ export async function convertQuotationToSalesOrder(tenantId, quoteId, user = nul
     incoterm: quote.incoterm,
     portOfLoading: quote.portOfLoading,
     portOfDischarge: quote.portOfDischarge,
-    items: quote.items.map(i => ({
+    items: (quote.items || []).map(i => ({
       productId: i.productId,
       productName: i.productName,
       sku: i.sku,
       quantity: i.quantity,
       unitPrice: i.unitPrice,
+      discountPercent: i.discountPercent || 0,
       taxRate: i.taxRate,
       lineTotal: i.lineTotal
     })),

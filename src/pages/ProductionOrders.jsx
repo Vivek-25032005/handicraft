@@ -145,8 +145,8 @@ export default function ProductionOrders() {
 
       // Estimated costs from BOM
       const unitMatCost = bom?.totalMaterialCost || 0;
-      const unitLabour = bom?.labourCost || 0;
-      const unitOverhead = bom?.overheadCost || 0;
+      const unitLabour = bom?.totalLabourCost ?? bom?.labourCost ?? 0;
+      const unitOverhead = bom?.totalOverheadCost ?? bom?.overheadCost ?? 0;
       const plannedQty = Number(newOrder.quantityToManufacture) || 1;
 
       const payload = {
@@ -194,6 +194,13 @@ export default function ProductionOrders() {
 
     try {
       const result = await releaseProductionOrder(order.id);
+      if (result?.shortage) {
+        setShortageModalData({
+          order,
+          shortages: result.shortages || []
+        });
+        return;
+      }
       setSuccessToast(`Order #${order.orderNumber} released. Raw materials reserved successfully.`);
       loadData();
     } catch (err) {
@@ -693,7 +700,7 @@ export default function ProductionOrders() {
                 <div key={idx} className="flex justify-between items-center text-[11px] text-slate-300">
                   <span className="font-medium text-slate-200">{s.materialName || s.materialId}</span>
                   <span className="font-mono text-rose-400 font-bold">
-                    Need {s.required} | Avail {s.available} (Short: {s.shortage})
+                    Need {s.required} | Avail {s.available} (Short: {s.shortageQty ?? s.shortage ?? 0})
                   </span>
                 </div>
               ))}

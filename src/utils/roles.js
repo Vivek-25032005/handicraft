@@ -78,7 +78,7 @@ export const ROLE_PAGE_PERMISSIONS = {
     "dashboard", "production-dashboard", "production-orders", "shop-floor",
     "artisans", "job-work", "quality-control", "finished-goods", "production-costing",
     "purchases", "buyers", "quotations", "sales-orders", "invoices", "packing-lists", "dispatch", "payments",
-    "manufacturing-reports", "subscription-plans", "platform-admin",
+    "manufacturing-reports", "subscription-plans",
     "products", "raw-materials", "suppliers", "warehouses",
     "inventory", "bom", "settings", "staff"
   ],
@@ -86,7 +86,7 @@ export const ROLE_PAGE_PERMISSIONS = {
     "dashboard", "production-dashboard", "production-orders", "shop-floor",
     "artisans", "job-work", "quality-control", "finished-goods", "production-costing",
     "purchases", "buyers", "quotations", "sales-orders", "invoices", "packing-lists", "dispatch", "payments",
-    "manufacturing-reports", "subscription-plans", "platform-admin",
+    "manufacturing-reports", "subscription-plans",
     "products", "raw-materials", "suppliers", "warehouses",
     "inventory", "bom", "settings", "staff"
   ],
@@ -139,6 +139,7 @@ export const isPageAllowedForRole = (role, path) => {
   if (!role) return false;
   const cleanPath = path.replace(/^\//, "").split("/")[0];
   if (!cleanPath || cleanPath === "") return true;
+  if (role === "SuperAdmin") return true;
 
   const allowed = ROLE_PAGE_PERMISSIONS[role] || [];
   return allowed.includes(cleanPath);

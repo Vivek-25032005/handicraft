@@ -8,13 +8,16 @@ import Button from "./Button";
 export default function PageHeader({
   title,
   subtitle = "",
+  description = "",
   badge = null,
   category = "",
   primaryAction = null,
   secondaryActions = null,
+  actions = null,
   children = null,
   className = "",
 }) {
+  const effectiveSubtitle = subtitle || description;
   return (
     <div
       className={`flex flex-col md:flex-row md:items-center justify-between gap-4 pb-1 border-b border-[var(--border-subtle)] text-left ${className}`}
@@ -33,15 +36,16 @@ export default function PageHeader({
           {badge && <div className="flex-shrink-0">{badge}</div>}
         </div>
 
-        {subtitle && (
+        {effectiveSubtitle && (
           <p className="text-xs text-[var(--text-secondary)] font-medium max-w-3xl leading-relaxed">
-            {subtitle}
+            {effectiveSubtitle}
           </p>
         )}
       </div>
 
       <div className="flex items-center gap-2.5 flex-wrap self-start md:self-auto flex-shrink-0">
         {secondaryActions}
+        {actions}
 
         {primaryAction && (
           typeof primaryAction === "object" && primaryAction.label ? (

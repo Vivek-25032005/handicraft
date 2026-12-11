@@ -9,11 +9,14 @@ export default function EmptyState({
   icon = "📦",
   title = "No records found",
   message = "Try adjusting your search criteria, clearing active filters, or creating a new record.",
+  description = "",
   actionLabel = "",
   onAction = null,
   actionIcon = null,
+  action = null,
   className = "",
 }) {
+  const effectiveMessage = description || message;
   return (
     <div
       className={`p-8 sm:p-12 rounded-3xl border text-center flex flex-col items-center justify-center max-w-lg mx-auto my-4
@@ -28,20 +31,24 @@ export default function EmptyState({
       </h3>
 
       <p className="text-xs text-[var(--text-secondary)] font-medium max-w-sm mt-1.5 leading-relaxed">
-        {message}
+        {effectiveMessage}
       </p>
 
-      {actionLabel && onAction && (
-        <div className="mt-5">
-          <Button
-            variant="primary"
-            size="sm"
-            icon={actionIcon || <span>+</span>}
-            onClick={onAction}
-          >
-            {actionLabel}
-          </Button>
-        </div>
+      {action ? (
+        <div className="mt-5">{action}</div>
+      ) : (
+        actionLabel && onAction && (
+          <div className="mt-5">
+            <Button
+              variant="primary"
+              size="sm"
+              icon={actionIcon || <span>+</span>}
+              onClick={onAction}
+            >
+              {actionLabel}
+            </Button>
+          </div>
+        )
       )}
     </div>
   );

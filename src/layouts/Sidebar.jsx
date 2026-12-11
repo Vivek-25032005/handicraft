@@ -410,7 +410,7 @@ export default function Sidebar({ collapsed, mobileOpen, onClose }) {
           z-index: 200;
         }
 
-        @media (max-width: 900px) {
+        @media (max-width: 1023px) {
           .rms-sidebar {
             position: fixed !important;
             left: 0; top: 0;
@@ -533,7 +533,7 @@ export default function Sidebar({ collapsed, mobileOpen, onClose }) {
                         className={({ isActive }) =>
                           `flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer ${
                             isActive
-                              ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-extrabold shadow-sm shadow-blue-500/25 dark:text-slate-950"
+                              ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-extrabold shadow-sm shadow-blue-500/25"
                               : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)]"
                           } ${collapsed ? "justify-center px-0 py-2.5" : ""}`
                         }

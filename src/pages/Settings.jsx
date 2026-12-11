@@ -96,9 +96,31 @@ export default function Settings() {
         const data = snap.data();
         setFormData(prev => ({
           ...prev,
-          ...data,
           companyName: data.companyName || tenant?.companyName || "",
-          ownerEmail: data.ownerEmail || tenant?.ownerEmail || ""
+          businessType: data.businessType || prev.businessType,
+          ownerEmail: data.ownerEmail || tenant?.ownerEmail || "",
+          phone: data.phone || "",
+          address: data.address || "",
+          city: data.city || "",
+          state: data.state || prev.state,
+          stateCode: data.stateCode || prev.stateCode,
+          pincode: data.pincode || "",
+          country: data.country || prev.country,
+          gstin: data.gstin || "",
+          panNumber: data.panNumber || "",
+          enableRcm: Boolean(data.enableRcm),
+          iecCode: data.iecCode || data.iec || "",
+          lutNumber: data.lutNumber || "",
+          lutExpiryDate: data.lutExpiryDate || "",
+          portOfExport: data.portOfExport || prev.portOfExport,
+          currency: data.currency || prev.currency,
+          bankName: data.bankName || "",
+          accountHolderName: data.accountHolderName || "",
+          accountNumber: data.accountNumber || "",
+          ifscCode: data.ifscCode || "",
+          swiftBicCode: data.swiftBicCode || "",
+          paymentTerms: data.paymentTerms || prev.paymentTerms,
+          invoiceFooterNote: data.invoiceFooterNote || prev.invoiceFooterNote
         }));
       } else if (tenant) {
         setFormData(prev => ({
@@ -138,7 +160,31 @@ export default function Settings() {
     try {
       const docRef = doc(db, "tenants", tenantId);
       const payload = {
-        ...formData,
+        companyName: formData.companyName,
+        businessType: formData.businessType,
+        ownerEmail: formData.ownerEmail,
+        phone: formData.phone,
+        address: formData.address,
+        city: formData.city,
+        state: formData.state,
+        stateCode: formData.stateCode,
+        pincode: formData.pincode,
+        country: formData.country,
+        gstin: formData.gstin,
+        panNumber: formData.panNumber,
+        enableRcm: Boolean(formData.enableRcm),
+        iecCode: formData.iecCode,
+        lutNumber: formData.lutNumber,
+        lutExpiryDate: formData.lutExpiryDate,
+        portOfExport: formData.portOfExport,
+        currency: formData.currency,
+        bankName: formData.bankName,
+        accountHolderName: formData.accountHolderName,
+        accountNumber: formData.accountNumber,
+        ifscCode: formData.ifscCode,
+        swiftBicCode: formData.swiftBicCode,
+        paymentTerms: formData.paymentTerms,
+        invoiceFooterNote: formData.invoiceFooterNote,
         updatedAt: new Date().toISOString()
       };
       await updateDoc(docRef, payload);

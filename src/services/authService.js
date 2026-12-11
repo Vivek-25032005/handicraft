@@ -61,6 +61,9 @@ export const authService = {
       createdNewAuthUser = true;
     }
 
+    let createdTenantId = null;
+    let createdUserDoc = false;
+
     try {
       // Update display name
       await updateProfile(user, {
@@ -70,7 +73,7 @@ export const authService = {
       const tenantId = generateTenantId(trimmedCompany);
       const now = new Date().toISOString();
 
-      // 2. Atomically create Tenant + User profile documents
+      // 2. Create Tenant document first (required by Firestore security rules before /users/{uid})
       const tenantDoc = {
         id: tenantId,
         companyName: trimmedCompany,
@@ -81,12 +84,15 @@ export const authService = {
         iec: iec.trim(),
         ownerUid: user.uid,
         ownerEmail: normalizedEmail,
-        plan: "Standard",
-        subscriptionStatus: "active",
+        plan: "Trial",
+        subscriptionStatus: "trial",
         createdAt: now,
         updatedAt: now
       };
+      await setDoc(doc(db, "tenants", tenantId), tenantDoc);
+      createdTenantId = tenantId;
 
+      // 3. Create User profile document
       const userDoc = {
         uid: user.uid,
         email: normalizedEmail,
@@ -98,13 +104,10 @@ export const authService = {
         createdAt: now,
         updatedAt: now
       };
+      await setDoc(doc(db, "users", user.uid), userDoc);
+      createdUserDoc = true;
 
-      const batch = writeBatch(db);
-      batch.set(doc(db, "tenants", tenantId), tenantDoc);
-      batch.set(doc(db, "users", user.uid), userDoc);
-      await batch.commit();
-
-      // 3. Create Staff Member entry after /users/{uid} exists (required by Firestore security rules)
+      // 4. Create Staff Member entry after /users/{uid} exists (required by Firestore security rules)
       const staffDoc = {
         uid: user.uid,
         email: normalizedEmail,
@@ -123,7 +126,13 @@ export const authService = {
         userProfile: userDoc
       };
     } catch (err) {
-      // Roll back newly created Auth account if Firestore provisioning fails so user can retry cleanly
+      // Roll back partial Firestore/Auth provisioning so user can retry cleanly
+      if (createdUserDoc && user) {
+        await deleteDoc(doc(db, "users", user.uid)).catch(() => {});
+      }
+      if (createdTenantId) {
+        await deleteDoc(doc(db, "tenants", createdTenantId)).catch(() => {});
+      }
       if (createdNewAuthUser && user) {
         try {
           await user.delete();
@@ -163,7 +172,8 @@ export const authService = {
         email: user.email,
         displayName: user.displayName || user.email,
         tenantId: tokenResult.claims?.tenantId || null,
-        role: tokenResult.claims?.role || "Owner",
+        role: tokenResult.claims?.isSuperAdmin ? "SuperAdmin" : (tokenResult.claims?.role || null),
+        isSuperAdmin: !!tokenResult.claims?.isSuperAdmin,
         status: "active"
       };
     }

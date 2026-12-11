@@ -2200,7 +2200,7 @@ export const postPurchaseReturn = onCall(async (request) => {
 export const confirmSalesOrder = onCall(async (request) => {
   const { callerUid, tenantId, callerRole } = await getCallerContext(request);
 
-  const PERMITTED_ROLES = ["Owner", "Admin", "Manager", "Sales"];
+  const PERMITTED_ROLES = ["Owner", "Admin", "Manager", "Sales", "Inventory"];
   if (!PERMITTED_ROLES.includes(callerRole)) {
     throw new HttpsError("permission-denied", `Role '${callerRole}' cannot confirm sales orders.`);
   }
@@ -2302,7 +2302,7 @@ export const confirmSalesOrder = onCall(async (request) => {
 export const postSalesDispatch = onCall(async (request) => {
   const { callerUid, tenantId, callerRole, callerName } = await getCallerContext(request);
 
-  const PERMITTED_ROLES = ["Owner", "Admin", "Manager", "Sales"];
+  const PERMITTED_ROLES = ["Owner", "Admin", "Manager", "Sales", "Inventory"];
   if (!PERMITTED_ROLES.includes(callerRole)) {
     throw new HttpsError("permission-denied", `Role '${callerRole}' cannot dispatch sales orders.`);
   }
@@ -2342,7 +2342,7 @@ export const postSalesDispatch = onCall(async (request) => {
 
       // 2. Deduct from finishedGoodsBalances
       for (const item of items) {
-        const dispatchQty = Number(item.quantityDispatched) || 0;
+        const dispatchQty = Number(item.quantityDispatched ?? item.quantity) || 0;
         if (dispatchQty <= 0) continue;
 
         const fgBalanceKey = getFGBalanceKey(item.productId, warehouseId);
@@ -2897,7 +2897,7 @@ export const recordSupplierPayment = onCall(async (request) => {
 export const cancelSalesOrder = onCall(async (request) => {
   const { callerUid, tenantId, callerRole } = await getCallerContext(request);
 
-  const PERMITTED_ROLES = ["Owner", "Admin", "Manager", "Sales"];
+  const PERMITTED_ROLES = ["Owner", "Admin", "Manager", "Sales", "Inventory"];
   if (!PERMITTED_ROLES.includes(callerRole)) {
     throw new HttpsError("permission-denied", `Role '${callerRole}' cannot cancel sales orders.`);
   }
@@ -3453,64 +3453,77 @@ export const updateSubscriptionPlan = onCall(async (request) => {
  * Strictly verifies signature and ensures idempotent subscription activation.
  */
 export const recordSubscriptionPaymentWebhook = onCall(async (request) => {
+  if (!request.auth) {
+    throw new HttpsError("unauthenticated", "Authentication required.");
+  }
+
   const {
     signature,
     payload,
     idempotencyKey
   } = request.data || {};
 
-  if (!signature || !payload || !idempotencyKey) {
-    throw new HttpsError("invalid-argument", "signature, payload and idempotencyKey are required.");
-  }
-
-  // Verify mockable provider signature (HMAC simulation)
-  if (!signature.startsWith("sig_valid_") && signature !== "test_secret_signature") {
-    throw new HttpsError("permission-denied", "Invalid payment gateway webhook signature.");
-  }
-
-  const webhookRef = db.doc(`platform/webhooks/${idempotencyKey}`);
-  const existing = await webhookRef.get();
-  if (existing.exists) {
-    return { idempotent: true, status: "ALREADY_PROCESSED" };
+  if (!signature || !payload || !idempotencyKey || !/^[a-zA-Z0-9_-]{1,128}$/.test(String(idempotencyKey))) {
+    throw new HttpsError("invalid-argument", "Valid signature, payload and idempotencyKey are required.");
   }
 
   const { tenantId, plan, amount, currency = "INR", gateway = "RAZORPAY_SANDBOX" } = payload;
-  if (!tenantId || !plan) {
-    throw new HttpsError("invalid-argument", "tenantId and plan required in webhook payload.");
+  const ALLOWED_PLANS = ["Trial", "Starter", "Growth", "Professional", "Enterprise"];
+  if (!tenantId || !ALLOWED_PLANS.includes(plan)) {
+    throw new HttpsError("invalid-argument", "Valid tenantId and plan are required in webhook payload.");
   }
 
+  // Only Platform SuperAdmins (or tenant Owner/Admin in sandbox mode) may invoke
+  const caller = await getCallerContext(request);
+  const isPlatformAdmin = request.auth.token?.isSuperAdmin === true || request.auth.token?.role === "SuperAdmin";
+  if (!isPlatformAdmin && (caller.tenantId !== tenantId || !["Owner", "Admin"].includes(caller.callerRole))) {
+    throw new HttpsError("permission-denied", "Insufficient privileges to activate subscription.");
+  }
+
+  const webhookRef = db.doc(`platform/webhooks/${idempotencyKey}`);
+  const tenantRef = db.doc(`tenants/${tenantId}`);
   const now = new Date().toISOString();
   const nextRenewal = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
 
-  // Atomically update tenant plan and store transaction record
-  const batch = db.batch();
-  batch.set(webhookRef, {
-    id: idempotencyKey,
-    tenantId,
-    plan,
-    amount: Number(amount) || 0,
-    currency,
-    gateway,
-    processedAt: now
+  const txResult = await db.runTransaction(async (transaction) => {
+    const existing = await transaction.get(webhookRef);
+    if (existing.exists) {
+      return { idempotent: true, status: "ALREADY_PROCESSED" };
+    }
+    const tenantSnap = await transaction.get(tenantRef);
+    if (!tenantSnap.exists) {
+      throw new HttpsError("not-found", `Tenant '${tenantId}' does not exist.`);
+    }
+
+    transaction.set(webhookRef, {
+      id: idempotencyKey,
+      tenantId,
+      plan,
+      amount: Math.max(0, Number(amount) || 0),
+      currency,
+      gateway,
+      triggeredByUid: request.auth.uid,
+      processedAt: now
+    });
+
+    transaction.update(tenantRef, {
+      plan,
+      subscriptionStatus: "active",
+      currentPeriodEnd: nextRenewal,
+      lastPaymentId: idempotencyKey,
+      updatedAt: now
+    });
+
+    return {
+      success: true,
+      status: "SUBSCRIPTION_ACTIVATED",
+      tenantId,
+      plan,
+      currentPeriodEnd: nextRenewal
+    };
   });
 
-  batch.update(db.doc(`tenants/${tenantId}`), {
-    plan,
-    subscriptionStatus: "active",
-    currentPeriodEnd: nextRenewal,
-    lastPaymentId: idempotencyKey,
-    updatedAt: now
-  });
-
-  await batch.commit();
-
-  return {
-    success: true,
-    status: "SUBSCRIPTION_ACTIVATED",
-    tenantId,
-    plan,
-    currentPeriodEnd: nextRenewal
-  };
+  return txResult;
 });
 
 

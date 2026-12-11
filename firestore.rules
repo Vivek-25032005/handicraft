@@ -48,16 +48,12 @@ service cloud.firestore {
       return isSignedIn() && getTenantId() == tenantId;
     }
 
-    // Platform Super Admin Check: Isolated from normal tenant staff
+    // Platform Super Admin Check: Strictly verified via Firebase Auth custom claims only
     function isSuperAdmin() {
       return isSignedIn() && (
         ('isSuperAdmin' in request.auth.token && request.auth.token.isSuperAdmin == true) ||
         ('role' in request.auth.token && request.auth.token.role == 'SuperAdmin') ||
-        ('isPlatformAdmin' in request.auth.token && request.auth.token.isPlatformAdmin == true) ||
-        (hasUserDoc() && (
-          ('isSuperAdmin' in getUserData() && getUserData().isSuperAdmin == true) ||
-          ('role' in getUserData() && getUserData().role == 'SuperAdmin')
-        ))
+        ('isPlatformAdmin' in request.auth.token && request.auth.token.isPlatformAdmin == true)
       );
     }
 
@@ -105,19 +101,27 @@ service cloud.firestore {
          getUserData().role in ['Owner', 'Admin'])
       );
 
-      // User creates their own document upon registration
-      // Cannot assign themselves an unverified role
-      allow create: if isUserSelf(userId) 
+      // User creates their own Owner document ONLY for a tenant they own
+      allow create: if isUserSelf(userId)
+                    && !exists(/databases/$(database)/documents/users/$(userId))
                     && request.resource.data.uid == userId
-                    && ('role' in request.resource.data)
-                    && (request.resource.data.role == 'Owner' || request.resource.data.role == 'Manager' || request.resource.data.role in ['Admin', 'Production', 'Inventory', 'Sales', 'Accounts']);
+                    && request.resource.data.role == 'Owner'
+                    && !('isSuperAdmin' in request.resource.data && request.resource.data.isSuperAdmin == true)
+                    && !('isPlatformAdmin' in request.resource.data && request.resource.data.isPlatformAdmin == true)
+                    && ('tenantId' in request.resource.data)
+                    && exists(/databases/$(database)/documents/tenants/$(request.resource.data.tenantId))
+                    && get(/databases/$(database)/documents/tenants/$(request.resource.data.tenantId)).data.ownerUid == request.auth.uid;
 
       // Profile updates: Users can edit display info (displayName, phone), but CANNOT elevate their own role or change tenantId!
       allow update: if (
-        isUserSelf(userId) && 
-        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['tenantId', 'role', 'uid', 'email'])
+        isUserSelf(userId) &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['tenantId', 'role', 'uid', 'email', 'isSuperAdmin', 'isPlatformAdmin'])
       ) || (
-        hasUserDoc() && ('tenantId' in resource.data) && isOwner(resource.data.tenantId)
+        hasUserDoc() &&
+        ('tenantId' in resource.data) &&
+        isOwner(resource.data.tenantId) &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['tenantId', 'uid', 'email', 'isSuperAdmin', 'isPlatformAdmin']) &&
+        request.resource.data.role in ['Owner', 'Admin', 'Manager', 'Production', 'Inventory', 'Sales', 'Accounts']
       );
 
       allow delete: if false;
@@ -130,12 +134,20 @@ service cloud.firestore {
       // Company Profile
       allow read: if isTenantMember(tenantId);
       
-      // Initial company registration: Owner must be the authenticated user
-      allow create: if isSignedIn() 
+      // Initial company registration: Owner must be the authenticated user and start on Trial
+      allow create: if isSignedIn()
                     && request.resource.data.ownerUid == request.auth.uid
-                    && request.resource.data.id == tenantId;
-      
-      allow update: if isAdmin(tenantId);
+                    && request.resource.data.id == tenantId
+                    && request.resource.data.plan == 'Trial'
+                    && request.resource.data.subscriptionStatus == 'trial';
+
+      allow update: if isAdmin(tenantId)
+                    && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+                      'plan', 'subscriptionStatus', 'status', 'currentPeriodEnd',
+                      'trialEndsAt', 'lastPaymentId', 'ownerUid', 'id',
+                      'planUpdatedAt', 'planUpdatedByUid', 'statusChangedAt',
+                      'statusChangedByUid', 'statusChangeReason'
+                    ]);
       allow delete: if isOwner(tenantId);
 
       // ── STAFF MEMBERSHIP: /tenants/{tenantId}/staff/{staffUid} ──────────────
@@ -223,9 +235,9 @@ service cloud.firestore {
       // ── PRODUCTION ORDERS: /tenants/{tenantId}/productionOrders/{id} ───────
       match /productionOrders/{id} {
         allow read: if isTenantMember(tenantId);
-        // Direct creation or transition to COMPLETED is blocked on client; must go through Cloud Function completeProductionOrder!
-        allow create: if canManageProduction(tenantId) && request.resource.data.status != 'COMPLETED';
-        allow update: if canManageProduction(tenantId) && request.resource.data.status != 'COMPLETED';
+        // Direct creation or transition to QC_APPROVED / COMPLETED is blocked on client; must go through Cloud Functions!
+        allow create: if canManageProduction(tenantId) && request.resource.data.status in ['DRAFT', 'PLANNED'];
+        allow update: if canManageProduction(tenantId) && !(request.resource.data.status in ['QC_APPROVED', 'COMPLETED']);
         allow delete: if isAdmin(tenantId) && resource.data.status == 'DRAFT';
       }
 

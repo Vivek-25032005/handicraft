@@ -20,7 +20,7 @@ export default function Dispatch() {
   const { tenant, role, user } = useAuth();
   const tenantId = tenant?.id;
 
-  const canManage = ["Owner", "Admin", "Manager", "Inventory"].includes(role);
+  const canManage = ["Owner", "Admin", "Manager", "Inventory", "Sales"].includes(role);
 
   const [dispatches, setDispatches] = useState([]);
   const [salesOrders, setSalesOrders] = useState([]);
@@ -108,7 +108,9 @@ export default function Dispatch() {
         .filter(i => (Number(i.dispatchQty) || 0) > 0)
         .map(i => ({
           productId: i.productId,
-          quantity: Number(i.dispatchQty)
+          productName: i.productName || i.productId,
+          sku: i.sku || "",
+          quantityDispatched: Number(i.dispatchQty)
         }));
 
       if (!itemsToPost.length) {
@@ -208,7 +210,7 @@ export default function Dispatch() {
                 {dispatches.map(d => (
                   <tr key={d.id} className="hover:bg-slate-800/40 transition">
                     <td className="py-3 px-4 font-mono font-bold text-amber-400">
-                      {d.deliveryChallanNumber || d.id.slice(0, 8)}
+                      {d.dispatchNumber || d.deliveryChallanNumber || d.id.slice(0, 8)}
                     </td>
                     <td className="py-3 px-4 font-mono font-bold text-slate-100">
                       {d.orderNumber || "—"}
@@ -224,7 +226,7 @@ export default function Dispatch() {
                       <div className="text-[10px] text-slate-400 font-mono">{d.trackingNumber || "—"}</div>
                     </td>
                     <td className="py-3 px-4 text-right font-mono font-bold text-emerald-400">
-                      {d.items?.reduce((s, i) => s + (Number(i.quantity) || 0), 0)} pcs
+                      {d.items?.reduce((s, i) => s + (Number(i.quantityDispatched ?? i.quantity) || 0), 0)} pcs
                     </td>
                     <td className="py-3 px-4 text-center font-mono text-slate-400 text-[11px]">
                       {new Date(d.timestamp).toLocaleDateString()}
@@ -270,7 +272,7 @@ export default function Dispatch() {
                   >
                     <option value="">-- Choose Sales Order --</option>
                     {salesOrders
-                      .filter(s => s.status !== "DISPATCHED" && s.status !== "CLOSED")
+                      .filter(s => ["CONFIRMED", "IN_PRODUCTION", "READY", "PARTIALLY_DISPATCHED"].includes(s.status))
                       .map(s => (
                         <option key={s.id} value={s.id}>
                           {s.orderNumber} - {s.customerName} ({s.status})
@@ -376,11 +378,11 @@ export default function Dispatch() {
             <div className="flex justify-between items-start border-b border-slate-200 pb-4">
               <div>
                 <h2 className="text-xl font-black uppercase tracking-wider text-slate-900">DELIVERY CHALLAN</h2>
-                <p className="text-xs text-slate-500 font-mono font-bold mt-1">Challan No: {viewingDispatch.deliveryChallanNumber || viewingDispatch.id.slice(0, 8)}</p>
+                <p className="text-xs text-slate-500 font-mono font-bold mt-1">Challan No: {viewingDispatch.dispatchNumber || viewingDispatch.deliveryChallanNumber || viewingDispatch.id.slice(0, 8)}</p>
                 <p className="text-[11px] text-slate-500">Date: {new Date(viewingDispatch.timestamp).toLocaleDateString()}</p>
               </div>
               <div className="text-right">
-                <h3 className="text-sm font-bold text-slate-900">{tenant?.name || "Company"}</h3>
+                <h3 className="text-sm font-bold text-slate-900">{tenant?.companyName || tenant?.name || "Company"}</h3>
                 <p className="text-[10px] text-slate-500">Warehouse: {viewingDispatch.warehouseId}</p>
               </div>
             </div>
@@ -410,8 +412,8 @@ export default function Dispatch() {
                 {viewingDispatch.items?.map((it, idx) => (
                   <tr key={idx}>
                     <td className="p-2 text-slate-500">{idx + 1}</td>
-                    <td className="p-2 font-bold text-slate-800">{it.productId}</td>
-                    <td className="p-2 text-right font-bold text-slate-900">{it.quantity} pcs</td>
+                    <td className="p-2 font-bold text-slate-800">{it.productName || it.productId}</td>
+                    <td className="p-2 text-right font-bold text-slate-900">{it.quantityDispatched ?? it.quantity} pcs</td>
                   </tr>
                 ))}
               </tbody>

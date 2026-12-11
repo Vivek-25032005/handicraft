@@ -90,7 +90,7 @@ export default function QualityControl() {
       });
 
       setSuccessToast(
-        `QC gate inspection posted. Order status updated to: ${result.orderStatus}.`
+        `QC gate inspection posted. Order status updated to: ${result.status ?? result.orderStatus ?? "UPDATED"}.`
       );
       setIsModalOpen(false);
       loadQCData();

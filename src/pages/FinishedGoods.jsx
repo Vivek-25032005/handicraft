@@ -190,7 +190,7 @@ export default function FinishedGoods() {
                       {bal.quantityOnHand || 0}
                     </td>
                     <td className="py-3 px-4 font-mono text-slate-700 dark:text-slate-200">
-                      ₹{bal.unitCost?.toFixed(2) || "0.00"}
+                      ₹{((bal.actualUnitCost ?? bal.unitCost) || 0).toFixed(2)}
                     </td>
                     <td className="py-3 px-4 font-mono font-bold text-teal-700 dark:text-teal-400">
                       ₹{bal.totalValuation?.toFixed(2) || "0.00"}

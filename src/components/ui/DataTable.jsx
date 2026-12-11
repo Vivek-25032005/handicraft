@@ -103,7 +103,7 @@ export default function DataTable({
 
         {/* Optional Pagination Footer */}
         {pagination && (
-          <div className="p-3 sm:p-4 border-t border-[var(--border-subtle)] bg-[var(--bg-secondary)]/40 flex items-center justify-between text-xs font-semibold text-[var(--text-secondary)]">
+          <div className="p-3 sm:p-4 border-t border-[var(--border-subtle)] bg-[var(--bg-secondary)]/40 w-full text-xs font-semibold text-[var(--text-secondary)]">
             {pagination}
           </div>
         )}

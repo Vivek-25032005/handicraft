@@ -198,17 +198,24 @@ export default function JobWork() {
     setErrorToast("");
 
     try {
+      const accepted = Number(receiveData.acceptedQuantity) || 0;
+      const rejected = Number(receiveData.rejectedQuantity) || 0;
+      const totalReceived = accepted + rejected;
+      if (totalReceived <= 0) {
+        throw new Error("Accepted or rejected quantity must be greater than 0.");
+      }
+
       const result = await receiveJobWork({
         jobWorkOrderId: selectedJwOrder.id,
-        receivedQuantity: Number(receiveData.receivedQuantity),
-        acceptedQuantity: Number(receiveData.acceptedQuantity),
-        rejectedQuantity: Number(receiveData.rejectedQuantity),
-        scrapReturnedQuantity: Number(receiveData.scrapReturnedQuantity),
+        receivedQuantity: totalReceived,
+        acceptedQuantity: accepted,
+        rejectedQuantity: rejected,
+        scrapReturnedQuantity: Number(receiveData.scrapReturnedQuantity) || 0,
         contractorInvoiceNumber: receiveData.contractorInvoiceNumber
       });
 
       setSuccessToast(
-        `Job work received: ${result.acceptedUnits} accepted units @ ₹${result.ratePerUnit} = ₹${result.contractorCharges} charges recorded.`
+        `Job work received: ${result.acceptedQuantity ?? accepted} accepted units @ ₹${selectedJwOrder.ratePerUnit ?? 0} = ₹${result.contractorCharges ?? 0} charges recorded.`
       );
       setIsReceiveModalOpen(false);
       loadJobWorkData();

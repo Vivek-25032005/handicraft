@@ -376,7 +376,9 @@ export default function Payments() {
       {/* ── Receivables Tab */}
       {activeTab === "receivables" && (
         <div className="rounded-2xl border border-slate-800 bg-slate-900/60 overflow-hidden shadow-sm">
-          {receivables.length === 0 ? (
+          {loading ? (
+            <div className="p-6"><LoadingSkeleton count={5} /></div>
+          ) : receivables.length === 0 ? (
             <div className="p-12 text-center text-slate-400 text-xs">No open receivables. All invoices settled.</div>
           ) : (
             <div className="overflow-x-auto">
