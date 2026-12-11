@@ -95,7 +95,7 @@ if (isLocalDemoMode) {
   } catch (err) {
     if (!err.message?.includes("already") && !err.message?.includes("default")) {
       console.error("[CRITICAL SAFETY ERROR] Failed to connect to local emulators:", err);
-      throw new Error(`[SAFETY LOCK] Emulator mode is enabled but emulator connection failed: ${err.message}. Accidental live cloud connection blocked.`);
+      throw new Error(`[SAFETY LOCK] Emulator mode is enabled but emulator connection failed: ${err.message}. Accidental live cloud connection blocked.`, { cause: err });
     }
   }
 }

@@ -69,7 +69,10 @@ export default function Dashboard() {
     pendingPoCount: 0,
     pendingPoValue: 0,
     jobWorkWipCount: 0,
-    materialWastageCost: 0
+    materialWastageCost: 0,
+    monthlyLabels: [],
+    domesticSeries: [],
+    exportSeries: []
   });
 
   const [recentOrders, setRecentOrders] = useState([]);
@@ -114,13 +117,33 @@ export default function Dashboard() {
       let lateCount = 0;
       const now = new Date();
 
-      // Top selling products aggregation
+      // Top selling products aggregation & 6-month sales series
       const productSalesMap = {};
+      const monthBuckets = [];
+      for (let i = 5; i >= 0; i--) {
+        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+        const label = d.toLocaleDateString("en-US", { month: "short", year: "numeric" });
+        monthBuckets.push({ key, label, domestic: 0, export: 0 });
+      }
+      const bucketMap = Object.fromEntries(monthBuckets.map(b => [b.key, b]));
 
       for (const order of ordersData) {
         const val = Number(order.totalAmount || 0);
         if (order.orderType === "EXPORT") expSales += val;
         else domSales += val;
+
+        const orderDate = order.orderDate || order.createdAt;
+        if (orderDate) {
+          const dt = new Date(orderDate);
+          if (!Number.isNaN(dt.getTime())) {
+            const key = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}`;
+            if (bucketMap[key]) {
+              if (order.orderType === "EXPORT") bucketMap[key].export += val;
+              else bucketMap[key].domestic += val;
+            }
+          }
+        }
 
         if (order.deliveryDate && new Date(order.deliveryDate) < now && order.status !== "DISPATCHED" && order.status !== "CLOSED") {
           lateCount++;
@@ -190,7 +213,10 @@ export default function Dashboard() {
         pendingPoCount: pendingPos.length,
         pendingPoValue,
         jobWorkWipCount: jwWip,
-        materialWastageCost: wastageTotal
+        materialWastageCost: wastageTotal,
+        monthlyLabels: monthBuckets.map(b => b.label),
+        domesticSeries: monthBuckets.map(b => b.domestic),
+        exportSeries: monthBuckets.map(b => b.export)
       });
 
       setRecentOrders(ordersData.slice(0, 6));
@@ -245,12 +271,12 @@ export default function Dashboard() {
 
   // Sales Trends Chart Data
   const salesChartData = {
-    labels: ["Oct 2025", "Nov 2025", "Dec 2025", "Jan 2026", "Feb 2026", "Mar 2026"],
+    labels: metrics.monthlyLabels.length > 0 ? metrics.monthlyLabels : ["No Data"],
     datasets: [
       {
         fill: true,
         label: "Domestic Sales (₹)",
-        data: [180000, 240000, 310000, 280000, 350000, metrics.domesticSales || 420000],
+        data: metrics.domesticSeries.length > 0 ? metrics.domesticSeries : [0],
         borderColor: "#3b82f6",
         backgroundColor: "rgba(59, 130, 246, 0.08)",
         tension: 0.4,
@@ -258,7 +284,7 @@ export default function Dashboard() {
       {
         fill: true,
         label: "Export Shipments (₹ Eqv)",
-        data: [120000, 190000, 250000, 320000, 480000, metrics.exportSales || 650000],
+        data: metrics.exportSeries.length > 0 ? metrics.exportSeries : [0],
         borderColor: "#a855f7",
         backgroundColor: "rgba(168, 85, 247, 0.08)",
         tension: 0.4,

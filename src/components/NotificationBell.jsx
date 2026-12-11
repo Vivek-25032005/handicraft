@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { getNotifications, markNotificationRead } from "../services/notificationService";
@@ -9,12 +9,23 @@ export default function NotificationBell() {
 
   const [isOpen, setIsOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
-  const [loading, setLoading] = useState(false);
   const dropdownRef = useRef(null);
 
   useEffect(() => {
     if (!tenantId) return;
-    loadNotifications();
+    let active = true;
+    getNotifications(tenantId)
+      .then((data) => {
+        if (active) {
+          setNotifications(Array.isArray(data) ? data : []);
+        }
+      })
+      .catch((err) => {
+        console.error("Error loading notifications:", err);
+      });
+    return () => {
+      active = false;
+    };
   }, [tenantId]);
 
   useEffect(() => {
@@ -26,60 +37,6 @@ export default function NotificationBell() {
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
-
-  const loadNotifications = async () => {
-    setLoading(true);
-    try {
-      const data = await getNotifications(tenantId);
-      if (data.length > 0) {
-        setNotifications(data);
-      } else {
-        // Fallback realistic system alerts for ERP operational intelligence
-        setNotifications([
-          {
-            id: "notif-stock-1",
-            title: "Low Material Alert: Sheesham Wood (3x2)",
-            message: "Stock has fallen below 20 CFT reorder threshold in WH-MAIN.",
-            type: "ALERT",
-            link: "/raw-materials",
-            read: false,
-            createdAt: new Date(Date.now() - 35 * 60 * 1000).toISOString()
-          },
-          {
-            id: "notif-po-1",
-            title: "Purchase Approval Pending",
-            message: "PO #PO-2026-0042 from Raw Material supplier requires review.",
-            type: "WARNING",
-            link: "/purchases",
-            read: false,
-            createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString()
-          },
-          {
-            id: "notif-qc-1",
-            title: "QC Rejection Recorded",
-            message: "Batch #PO-001 reported 5 defective pieces requiring artisan rework.",
-            type: "WARNING",
-            link: "/quality-control",
-            read: false,
-            createdAt: new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString()
-          },
-          {
-            id: "notif-pay-1",
-            title: "Payment Received",
-            message: "Customer Acme Crafts settled ₹50,000 against INV/2026-27/0001.",
-            type: "SUCCESS",
-            link: "/payments",
-            read: true,
-            createdAt: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
-          }
-        ]);
-      }
-    } catch (err) {
-      console.error("Error loading notifications:", err);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const handleMarkRead = async (notif) => {
     await markNotificationRead(tenantId, notif.id);

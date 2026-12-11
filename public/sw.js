@@ -1,7 +1,7 @@
 // Service Worker for Artisan Cloud PWA
 const CACHE_NAME = 'artisan-cloud-v1';
 
-self.addEventListener('install', (event) => {
+self.addEventListener('install', () => {
   self.skipWaiting();
 });
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useMemo } from "react";
 import { useTheme } from "../context/ThemeContext";
 
 /**
@@ -98,11 +98,7 @@ export function applyChartTheme(baseOptions = {}, resolvedTheme = "light") {
  */
 export function useChartTheme() {
   const { resolvedTheme } = useTheme();
-  const [tokens, setTokens] = useState(() => getChartThemeTokens(resolvedTheme));
-
-  useEffect(() => {
-    setTokens(getChartThemeTokens(resolvedTheme));
-  }, [resolvedTheme]);
+  const tokens = useMemo(() => getChartThemeTokens(resolvedTheme), [resolvedTheme]);
 
   return { resolvedTheme, tokens, getThemedOptions: (opts) => applyChartTheme(opts, resolvedTheme) };
 }
