@@ -104,7 +104,7 @@ export default function Login() {
       <div className="w-full max-w-4xl flex flex-col md:flex-row rounded-3xl overflow-hidden shadow-2xl bg-[var(--bg-surface)] min-h-[520px] border border-[var(--border-color)] transition-colors duration-200">
         
         {/* ── Left Branding Panel ── */}
-        <div className="hidden md:flex md:w-[42%] bg-gradient-to-b from-slate-900 via-indigo-950 to-slate-950 flex-col items-center justify-between p-10 text-center text-white relative overflow-hidden select-none">
+        <div className="preserve-dark hidden md:flex md:w-[42%] bg-gradient-to-b from-slate-900 via-indigo-950 to-slate-950 flex-col items-center justify-between p-10 text-center text-white relative overflow-hidden select-none">
           <div className="absolute w-44 h-44 rounded-full bg-orange-500/10 -top-12 -right-12 blur-2xl pointer-events-none" />
           <div className="absolute w-32 h-32 rounded-full bg-blue-500/10 -bottom-10 -left-10 blur-xl pointer-events-none" />
 
@@ -143,14 +143,14 @@ export default function Login() {
         <div className="w-full md:w-[58%] flex flex-col justify-center p-8 sm:p-12 bg-[var(--bg-surface)] text-[var(--text-primary)] relative transition-colors duration-200">
           <div className="flex items-center justify-between mb-6">
             <div className="text-left">
-              <span className="text-[11px] font-extrabold text-orange-600 uppercase tracking-widest">
+              <span className="text-[11px] font-extrabold text-orange-500 uppercase tracking-widest">
                 Secure Sign In
               </span>
               <h1 className="text-2xl sm:text-3xl font-black text-[var(--text-primary)] tracking-tight mt-1">
-                Welcome back
+                Sign in to Artisan Cloud
               </h1>
               <p className="text-xs text-[var(--text-secondary)] font-medium mt-1">
-                Sign in to access your company manufacturing portal
+                Access your manufacturing, inventory & export portal
               </p>
             </div>
             <div className="self-start">
@@ -159,7 +159,7 @@ export default function Login() {
           </div>
 
           {error && (
-            <div className="bg-rose-50 border border-rose-200 rounded-xl p-3 text-xs font-bold text-rose-700 mb-4 flex items-center gap-2 text-left">
+            <div className="bg-rose-500/10 border border-rose-500/30 rounded-xl p-3 text-xs font-bold text-rose-700 dark:text-rose-300 mb-4 flex items-center gap-2 text-left">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} width={16} height={16} className="flex-shrink-0">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
               </svg>
@@ -169,7 +169,7 @@ export default function Login() {
 
           <form onSubmit={handleLogin} className="space-y-4">
             <div className="text-left">
-              <label className="block text-[10px] font-extrabold text-slate-600 uppercase tracking-widest mb-1.5">
+              <label className="block text-[10px] font-extrabold text-[var(--text-secondary)] uppercase tracking-widest mb-1.5">
                 Work Email Address
               </label>
               <input
@@ -178,7 +178,7 @@ export default function Login() {
                 placeholder="name@company.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 focus:border-orange-500 focus:ring-4 focus:ring-orange-500/10 focus:bg-white rounded-xl text-sm font-semibold text-slate-900 placeholder-slate-400 outline-none transition-all"
+                className="w-full px-4 py-3 bg-[var(--bg-secondary)] border border-[var(--border-color)] focus:border-orange-500 focus:ring-4 focus:ring-orange-500/10 rounded-xl text-sm font-semibold text-[var(--text-primary)] placeholder-[var(--text-muted)] outline-none transition-all"
                 required
                 autoComplete="email"
               />
@@ -186,7 +186,7 @@ export default function Login() {
 
             <div className="text-left">
               <div className="flex items-center justify-between mb-1.5">
-                <label className="block text-[10px] font-extrabold text-slate-600 uppercase tracking-widest">
+                <label className="block text-[10px] font-extrabold text-[var(--text-secondary)] uppercase tracking-widest">
                   Password
                 </label>
                 <button
@@ -197,7 +197,7 @@ export default function Login() {
                     setResetMsg("");
                     setShowForgotModal(true);
                   }}
-                  className="text-[11px] font-bold text-orange-600 hover:text-orange-700 hover:underline cursor-pointer"
+                  className="text-[11px] font-bold text-orange-500 hover:text-orange-600 hover:underline cursor-pointer"
                 >
                   Forgot Password?
                 </button>
@@ -209,16 +209,26 @@ export default function Login() {
                   placeholder="Enter your account password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full pl-4 pr-12 py-3 bg-slate-50 border border-slate-200 focus:border-orange-500 focus:ring-4 focus:ring-orange-500/10 focus:bg-white rounded-xl text-sm font-semibold text-slate-900 placeholder-slate-400 outline-none transition-all"
+                  className="w-full pl-4 pr-12 py-3 bg-[var(--bg-secondary)] border border-[var(--border-color)] focus:border-orange-500 focus:ring-4 focus:ring-orange-500/10 rounded-xl text-sm font-semibold text-[var(--text-primary)] placeholder-[var(--text-muted)] outline-none transition-all"
                   required
                   autoComplete="current-password"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((s) => !s)}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors p-1"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors p-1.5 cursor-pointer"
                 >
-                  {showPassword ? "👁️" : "👁️‍🗨️"}
+                  {showPassword ? (
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="w-4 h-4">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M3 3l18 18M10.584 10.587a2 2 0 002.828 2.826M9.363 5.365A9.466 9.466 0 0112 5c4.478 0 8.268 2.943 9.543 7a9.97 9.97 0 01-1.563 3.029m-2.14 2.14A9.455 9.455 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 012.238-3.797" />
+                    </svg>
+                  ) : (
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="w-4 h-4">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                    </svg>
+                  )}
                 </button>
               </div>
             </div>

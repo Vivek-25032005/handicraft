@@ -42,17 +42,17 @@
 
 html.dark, [data-theme="dark"] {
   /* Dark Mode Palette (WCAG AA Compliant) */
-  --bg-primary: #0B1220;
-  --bg-surface: #172033;
-  --bg-secondary: #243247;
-  --bg-tertiary: #1E293B;
+  --bg-primary: #090E1A;
+  --bg-surface: #111827;
+  --bg-secondary: #1E293B;
+  --bg-tertiary: #283548;
 
   --text-primary: #F8FAFC;
   --text-secondary: #CBD5E1;
   --text-muted: #94A3B8;
 
-  --border-color: #475569;
-  --border-subtle: #334155;
+  --border-color: #334155;
+  --border-subtle: #1E293B;
 
   --primary: #60A5FA;
   --primary-hover: #93C5FD;
@@ -170,28 +170,28 @@ table tbody tr:hover {
 }
 
 /* ── Harmonization Mappings for Existing Tailwind Color Classes ── */
-/* In Light Mode: Convert dark slate hardcodes to crisp light semantic tokens */
-html:not(.dark) .bg-slate-900,
-html:not(.dark) .bg-slate-950 {
+/* In Light Mode: Convert dark slate hardcodes to crisp light semantic tokens (skipping .preserve-dark panels) */
+html:not(.dark) :not(.preserve-dark):not(.preserve-dark *).bg-slate-900,
+html:not(.dark) :not(.preserve-dark):not(.preserve-dark *).bg-slate-950 {
   background-color: var(--bg-surface) !important;
   box-shadow: var(--shadow-card);
 }
-html:not(.dark) .bg-slate-800,
-html:not(.dark) .bg-slate-800\/80,
-html:not(.dark) .bg-slate-800\/50 {
+html:not(.dark) :not(.preserve-dark):not(.preserve-dark *).bg-slate-800,
+html:not(.dark) :not(.preserve-dark):not(.preserve-dark *).bg-slate-800\/80,
+html:not(.dark) :not(.preserve-dark):not(.preserve-dark *).bg-slate-800\/50 {
   background-color: var(--bg-secondary) !important;
 }
-html:not(.dark) .text-slate-100,
-html:not(.dark) .text-slate-200,
-html:not(.dark) .text-slate-300 {
+html:not(.dark) :not(.preserve-dark):not(.preserve-dark *).text-slate-100,
+html:not(.dark) :not(.preserve-dark):not(.preserve-dark *).text-slate-200,
+html:not(.dark) :not(.preserve-dark):not(.preserve-dark *).text-slate-300 {
   color: var(--text-primary) !important;
 }
-html:not(.dark) .text-slate-400 {
+html:not(.dark) :not(.preserve-dark):not(.preserve-dark *).text-slate-400 {
   color: var(--text-secondary) !important;
 }
-html:not(.dark) .border-slate-800,
-html:not(.dark) .border-slate-700,
-html:not(.dark) .border-slate-800\/40 {
+html:not(.dark) :not(.preserve-dark):not(.preserve-dark *).border-slate-800,
+html:not(.dark) :not(.preserve-dark):not(.preserve-dark *).border-slate-700,
+html:not(.dark) :not(.preserve-dark):not(.preserve-dark *).border-slate-800\/40 {
   border-color: var(--border-color) !important;
 }
 html:not(.dark) .divide-slate-800 > :not([hidden]) ~ :not([hidden]) {

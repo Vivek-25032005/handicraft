@@ -133,18 +133,18 @@ export default function Register() {
             <ThemeToggle />
             <div className="flex items-center gap-2">
               <div className={`px-3 py-1 rounded-full text-xs font-black transition-all ${step === 1 ? "bg-orange-500 text-white shadow-md shadow-orange-500/30" : "bg-emerald-500/20 text-emerald-600 dark:text-emerald-400"}`}>
-                Step 1: Account
+                1. Account
               </div>
               <span className="text-[var(--text-muted)] font-bold">→</span>
               <div className={`px-3 py-1 rounded-full text-xs font-black transition-all ${step === 2 ? "bg-orange-500 text-white shadow-md shadow-orange-500/30" : "bg-[var(--bg-secondary)] text-[var(--text-secondary)]"}`}>
-                Step 2: Profile
+                2. Company
               </div>
             </div>
           </div>
         </div>
 
         {error && (
-          <div className="mt-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-700 flex items-center gap-2">
+          <div className="mt-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs font-bold text-rose-700 dark:text-rose-300 flex items-center gap-2">
             <span>⚠️</span>
             <span>{error}</span>
           </div>
@@ -154,7 +154,7 @@ export default function Register() {
         {step === 1 && (
           <form onSubmit={handleNext} className="mt-6 space-y-4 text-left">
             <div>
-              <label className="block text-[10px] font-extrabold text-slate-600 uppercase tracking-widest mb-1.5">
+              <label className="block text-[10px] font-extrabold text-[var(--text-secondary)] uppercase tracking-widest mb-1.5">
                 Owner / Managing Director Name *
               </label>
               <input
@@ -164,28 +164,28 @@ export default function Register() {
                 placeholder="e.g. Rajesh Sharma"
                 autoComplete="name"
                 required
-                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 placeholder-slate-400 focus:border-orange-500 focus:bg-white outline-none"
+                className="w-full px-4 py-3 bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl text-sm font-semibold text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-orange-500 focus:ring-4 focus:ring-orange-500/10 outline-none transition-all"
               />
             </div>
 
             <div>
-              <label className="block text-[10px] font-extrabold text-slate-600 uppercase tracking-widest mb-1.5">
+              <label className="block text-[10px] font-extrabold text-[var(--text-secondary)] uppercase tracking-widest mb-1.5">
                 Official Work Email *
               </label>
               <input
                 type="email"
                 value={formData.email}
                 onChange={(e) => handleChange("email", e.target.value)}
-                placeholder="director@artisanwoodworks.com"
+                placeholder="director@company.com"
                 autoComplete="email"
                 required
-                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 placeholder-slate-400 focus:border-orange-500 focus:bg-white outline-none"
+                className="w-full px-4 py-3 bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl text-sm font-semibold text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-orange-500 focus:ring-4 focus:ring-orange-500/10 outline-none transition-all"
               />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-[10px] font-extrabold text-slate-600 uppercase tracking-widest mb-1.5">
+                <label className="block text-[10px] font-extrabold text-[var(--text-secondary)] uppercase tracking-widest mb-1.5">
                   Password *
                 </label>
                 <div className="relative">
@@ -196,21 +196,30 @@ export default function Register() {
                     placeholder="Min. 6 characters"
                     autoComplete="new-password"
                     required
-                    className="w-full pl-4 pr-12 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 placeholder-slate-400 focus:border-orange-500 focus:bg-white outline-none"
+                    className="w-full pl-4 pr-12 py-3 bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl text-sm font-semibold text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-orange-500 focus:ring-4 focus:ring-orange-500/10 outline-none transition-all"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((s) => !s)}
                     aria-label={showPassword ? "Hide password" : "Show password"}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors p-1 cursor-pointer"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors p-1.5 cursor-pointer"
                   >
-                    {showPassword ? "👁️" : "👁️‍🗨️"}
+                    {showPassword ? (
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="w-4 h-4">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M3 3l18 18M10.584 10.587a2 2 0 002.828 2.826M9.363 5.365A9.466 9.466 0 0112 5c4.478 0 8.268 2.943 9.543 7a9.97 9.97 0 01-1.563 3.029m-2.14 2.14A9.455 9.455 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 012.238-3.797" />
+                      </svg>
+                    ) : (
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="w-4 h-4">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                      </svg>
+                    )}
                   </button>
                 </div>
               </div>
 
               <div>
-                <label className="block text-[10px] font-extrabold text-slate-600 uppercase tracking-widest mb-1.5">
+                <label className="block text-[10px] font-extrabold text-[var(--text-secondary)] uppercase tracking-widest mb-1.5">
                   Confirm Password *
                 </label>
                 <div className="relative">
@@ -221,22 +230,31 @@ export default function Register() {
                     placeholder="Repeat password"
                     autoComplete="new-password"
                     required
-                    className="w-full pl-4 pr-12 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 placeholder-slate-400 focus:border-orange-500 focus:bg-white outline-none"
+                    className="w-full pl-4 pr-12 py-3 bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl text-sm font-semibold text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-orange-500 focus:ring-4 focus:ring-orange-500/10 outline-none transition-all"
                   />
                   <button
                     type="button"
                     onClick={() => setShowConfirmPassword((s) => !s)}
                     aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors p-1 cursor-pointer"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors p-1.5 cursor-pointer"
                   >
-                    {showConfirmPassword ? "👁️" : "👁️‍🗨️"}
+                    {showConfirmPassword ? (
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="w-4 h-4">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M3 3l18 18M10.584 10.587a2 2 0 002.828 2.826M9.363 5.365A9.466 9.466 0 0112 5c4.478 0 8.268 2.943 9.543 7a9.97 9.97 0 01-1.563 3.029m-2.14 2.14A9.455 9.455 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 012.238-3.797" />
+                      </svg>
+                    ) : (
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="w-4 h-4">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                      </svg>
+                    )}
                   </button>
                 </div>
               </div>
             </div>
 
             <div className="pt-4 flex items-center justify-between">
-              <Link to="/login" className="text-xs font-bold text-slate-500 hover:text-orange-600">
+              <Link to="/login" className="text-xs font-bold text-[var(--text-secondary)] hover:text-orange-500 transition-colors">
                 Already registered? Sign In
               </Link>
 
@@ -254,7 +272,7 @@ export default function Register() {
         {step === 2 && (
           <form onSubmit={handleSubmit} className="mt-6 space-y-4 text-left">
             <div>
-              <label className="block text-[10px] font-extrabold text-slate-600 uppercase tracking-widest mb-1.5">
+              <label className="block text-[10px] font-extrabold text-[var(--text-secondary)] uppercase tracking-widest mb-1.5">
                 Official Company / Enterprise Name *
               </label>
               <input
@@ -264,22 +282,22 @@ export default function Register() {
                 placeholder="e.g. Royal Heritage Handicrafts Pvt Ltd"
                 autoComplete="organization"
                 required
-                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 placeholder-slate-400 focus:border-orange-500 focus:bg-white outline-none"
+                className="w-full px-4 py-3 bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl text-sm font-semibold text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-orange-500 focus:ring-4 focus:ring-orange-500/10 outline-none transition-all"
               />
-              <span className="text-[10px] text-slate-400 font-medium mt-1 block">
+              <span className="text-[10px] text-[var(--text-muted)] font-medium mt-1 block">
                 A unique, isolated tenant workspace will be generated automatically.
               </span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-[10px] font-extrabold text-slate-600 uppercase tracking-widest mb-1.5">
+                <label className="block text-[10px] font-extrabold text-[var(--text-secondary)] uppercase tracking-widest mb-1.5">
                   Manufacturing Sector / Business Type
                 </label>
                 <select
                   value={formData.businessType}
                   onChange={(e) => handleChange("businessType", e.target.value)}
-                  className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 focus:border-orange-500 focus:bg-white outline-none"
+                  className="w-full px-4 py-3 bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl text-sm font-semibold text-[var(--text-primary)] focus:border-orange-500 focus:ring-4 focus:ring-orange-500/10 outline-none transition-all"
                 >
                   <option value="Wooden Handicrafts & Furniture">Wooden Handicrafts & Furniture</option>
                   <option value="Brass & Metal Crafts">Brass & Metal Crafts</option>
@@ -291,13 +309,13 @@ export default function Register() {
               </div>
 
               <div>
-                <label className="block text-[10px] font-extrabold text-slate-600 uppercase tracking-widest mb-1.5">
+                <label className="block text-[10px] font-extrabold text-[var(--text-secondary)] uppercase tracking-widest mb-1.5">
                   Operating Base Currency
                 </label>
                 <select
                   value={formData.currency}
                   onChange={(e) => handleChange("currency", e.target.value)}
-                  className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 focus:border-orange-500 focus:bg-white outline-none"
+                  className="w-full px-4 py-3 bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl text-sm font-semibold text-[var(--text-primary)] focus:border-orange-500 focus:ring-4 focus:ring-orange-500/10 outline-none transition-all"
                 >
                   <option value="INR">Indian Rupee (INR ₹)</option>
                   <option value="USD">US Dollar (USD $)</option>
@@ -310,7 +328,7 @@ export default function Register() {
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
-                <label className="block text-[10px] font-extrabold text-slate-600 uppercase tracking-widest mb-1.5">
+                <label className="block text-[10px] font-extrabold text-[var(--text-secondary)] uppercase tracking-widest mb-1.5">
                   Contact Phone
                 </label>
                 <input
@@ -319,12 +337,12 @@ export default function Register() {
                   onChange={(e) => handleChange("phone", e.target.value)}
                   placeholder="+91 9876543210"
                   autoComplete="tel"
-                  className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 placeholder-slate-400 focus:border-orange-500 focus:bg-white outline-none"
+                  className="w-full px-4 py-3 bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl text-sm font-semibold text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-orange-500 focus:ring-4 focus:ring-orange-500/10 outline-none transition-all"
                 />
               </div>
 
               <div>
-                <label className="block text-[10px] font-extrabold text-slate-600 uppercase tracking-widest mb-1.5">
+                <label className="block text-[10px] font-extrabold text-[var(--text-secondary)] uppercase tracking-widest mb-1.5">
                   GSTIN (Optional)
                 </label>
                 <input
@@ -332,12 +350,12 @@ export default function Register() {
                   value={formData.gstin}
                   onChange={(e) => handleChange("gstin", e.target.value.toUpperCase())}
                   placeholder="27ABCDE1234F1Z5"
-                  className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 placeholder-slate-400 focus:border-orange-500 focus:bg-white outline-none uppercase"
+                  className="w-full px-4 py-3 bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl text-sm font-semibold text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-orange-500 focus:ring-4 focus:ring-orange-500/10 outline-none uppercase transition-all"
                 />
               </div>
 
               <div>
-                <label className="block text-[10px] font-extrabold text-slate-600 uppercase tracking-widest mb-1.5">
+                <label className="block text-[10px] font-extrabold text-[var(--text-secondary)] uppercase tracking-widest mb-1.5">
                   IEC Code (Export)
                 </label>
                 <input
@@ -345,7 +363,7 @@ export default function Register() {
                   value={formData.iec}
                   onChange={(e) => handleChange("iec", e.target.value.toUpperCase())}
                   placeholder="0512345678"
-                  className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 placeholder-slate-400 focus:border-orange-500 focus:bg-white outline-none uppercase"
+                  className="w-full px-4 py-3 bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl text-sm font-semibold text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-orange-500 focus:ring-4 focus:ring-orange-500/10 outline-none uppercase transition-all"
                 />
               </div>
             </div>
@@ -354,7 +372,7 @@ export default function Register() {
               <button
                 type="button"
                 onClick={() => setStep(1)}
-                className="px-5 py-2.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition-all cursor-pointer"
+                className="px-5 py-2.5 rounded-xl text-xs font-bold text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)] transition-all cursor-pointer"
               >
                 ← Back to Account
               </button>
