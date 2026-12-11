@@ -1,291 +1,284 @@
-import React, { useState, useEffect } from 'react';
-import { Outlet, useLocation } from 'react-router-dom';
-import Sidebar from './Sidebar';
+import React, { useState, useEffect } from "react";
+import { Outlet, useLocation, useNavigate, Link } from "react-router-dom";
+import Sidebar from "./Sidebar";
+import NotificationBell from "../components/NotificationBell";
+import ThemeToggle from "../components/ThemeToggle";
+import { useAuth } from "../context/AuthContext";
 
+/**
+ * Complete Route Title & Metadata Dictionary
+ */
 const PAGE_TITLES = {
-    '/dashboard':   { title: 'Dashboard',        subtitle: 'Overview of your restaurant today' },
-    '/pos-billing': { title: 'POS Billing',      subtitle: 'Point-of-sale order management' },
-    '/tables':      { title: 'Table Management', subtitle: 'Monitor & assign restaurant tables' },
-    '/orders':      { title: 'Orders',           subtitle: 'Track all incoming & outgoing orders' },
-    '/kitchen':     { title: 'Kitchen Display',  subtitle: 'Live KOT view for the kitchen team' },
-    '/menu':        { title: 'Menu Management',  subtitle: 'Add, edit & manage food items' },
-    '/customers':   { title: 'Customers',        subtitle: 'Manage customer profiles & history' },
-    '/staff':       { title: 'Staff Management', subtitle: 'Employees, roles & shift control' },
-    '/reports':     { title: 'Reports & Analytics', subtitle: 'Sales trends and performance data' },
-    '/settings':    { title: 'Settings',         subtitle: 'Restaurant configuration & preferences' },
+  "/dashboard": { title: "Manufacturing Dashboard", subtitle: "Real-time production, sales & operations overview", category: "Overview" },
+  "/production-dashboard": { title: "Manufacturing Command Hub", subtitle: "Real-time plant output, stages & shop-floor throughput", category: "Overview" },
+  "/products": { title: "Product Master", subtitle: "Finished goods catalog, specifications & HSN tax codes", category: "Masters" },
+  "/raw-materials": { title: "Raw Materials", subtitle: "Timber, brass, lacquer & consumable inventory", category: "Masters" },
+  "/suppliers": { title: "Suppliers Directory", subtitle: "Raw material vendors, payment terms & procurement contacts", category: "Masters" },
+  "/buyers": { title: "Buyer & Customer CRM", subtitle: "Domestic wholesale clients & international export buyers", category: "Masters" },
+  "/warehouses": { title: "Warehouses & Locations", subtitle: "Stock facilities, bin allocations & storage capacity", category: "Masters" },
+  "/artisans": { title: "Artisans & Karigars", subtitle: "Master craftsmen roster, specialties & piece-rate wages", category: "Masters" },
+  "/inventory": { title: "Inventory & Stock Valuation", subtitle: "Real-time stock on hand, valuation & minimum reorder levels", category: "Masters" },
+  "/purchases": { title: "Purchases & Goods Receipt (GRN)", subtitle: "Purchase orders, delivery inspections & vendor invoices", category: "Procurement" },
+  "/bom": { title: "Bill of Materials (BOM)", subtitle: "Multi-level component formulas & material consumption rates", category: "Manufacturing" },
+  "/production-orders": { title: "Production Orders", subtitle: "Work orders, craft batches & manufacturing deadlines", category: "Manufacturing" },
+  "/shop-floor": { title: "Shop Floor Kanban", subtitle: "Real-time craftsmanship board, carving, inlay & finishing", category: "Manufacturing" },
+  "/job-work": { title: "External Job Work", subtitle: "Subcontracted brass casting, wood seasoning & finishing", category: "Manufacturing" },
+  "/quality-control": { title: "Quality Control (QC)", subtitle: "Inspection scorecards, defects logging & rework approval", category: "Manufacturing" },
+  "/finished-goods": { title: "Finished Goods Inventory", subtitle: "QC-approved handicraft stock ready for packing & dispatch", category: "Manufacturing" },
+  "/production-costing": { title: "Production Costing", subtitle: "Direct material, artisan labor & factory overhead calculation", category: "Manufacturing" },
+  "/quotations": { title: "Quotations & Proforma", subtitle: "B2B price estimates, export terms & proforma invoices", category: "Sales & Export" },
+  "/sales-orders": { title: "Sales Orders", subtitle: "Confirmed domestic shipments & export container contracts", category: "Sales & Export" },
+  "/invoices": { title: "GST & Export Invoices", subtitle: "Tax invoices, e-Way bills, export remittances & billing", category: "Sales & Export" },
+  "/packing-lists": { title: "Packing Lists & CBM", subtitle: "Carton dimensions, net/gross weights & container fill estimation", category: "Sales & Export" },
+  "/dispatch": { title: "Dispatch & Logistics", subtitle: "Gate passes, container tracking & freight carrier scheduling", category: "Sales & Export" },
+  "/payments": { title: "Payments & Outstandings", subtitle: "Buyer receivables, artisan payouts & vendor ledger", category: "Finance" },
+  "/manufacturing-reports": { title: "Manufacturing Reports", subtitle: "Production yields, scrap analysis & financial intelligence", category: "Finance" },
+  "/staff": { title: "Teams & Permissions", subtitle: "Factory supervisors, department heads & RBAC assignments", category: "Administration" },
+  "/subscription-plans": { title: "Subscription Plans", subtitle: "SaaS plan tiers, enterprise quotas & cloud storage", category: "Administration" },
+  "/platform-admin": { title: "Super Admin Hub", subtitle: "Multi-tenant oversight, company onboarding & system health", category: "Administration" },
+  "/settings": { title: "Company Settings", subtitle: "Legal profile, GSTIN, IEC code, bank details & themes", category: "Administration" },
 };
 
 export default function MainLayout() {
-    const location = useLocation();
-    const pageInfo = PAGE_TITLES[location.pathname] || { title: 'RMS Portal', subtitle: '' };
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { userProfile, tenant, role, logout } = useAuth();
 
-    // Desktop: collapsed (icon-only) state
-    const [collapsed, setCollapsed] = useState(false);
-    // Mobile: drawer open state
-    const [mobileOpen, setMobileOpen] = useState(false);
+  const currentPath = location.pathname;
+  const pageInfo = PAGE_TITLES[currentPath] || {
+    title: tenant?.companyName || "Artisan Cloud",
+    subtitle: "Enterprise Manufacturing ERP",
+    category: "Workspace",
+  };
 
-    // Close mobile drawer on route change
-    useEffect(() => {
-        setMobileOpen(false);
-    }, [location.pathname]);
+  const handleLogout = async () => {
+    try {
+      await logout();
+    } catch (err) {
+      console.error("Logout error:", err);
+    } finally {
+      navigate("/login", { replace: true });
+    }
+  };
 
-    // Close drawer on Escape key
-    useEffect(() => {
-        const handleKey = (e) => { if (e.key === 'Escape') setMobileOpen(false); };
-        document.addEventListener('keydown', handleKey);
-        return () => document.removeEventListener('keydown', handleKey);
-    }, []);
+  // Responsive sidebar collapse states
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
 
-    // Prevent body scroll when mobile drawer is open
-    useEffect(() => {
-        document.body.style.overflow = mobileOpen ? 'hidden' : '';
-        return () => { document.body.style.overflow = ''; };
-    }, [mobileOpen]);
+  // Close mobile drawer on route change
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [location.pathname]);
 
-    const toggleDesktop = () => setCollapsed(c => !c);
+  // Close on Escape key
+  useEffect(() => {
+    const handleKey = (e) => {
+      if (e.key === "Escape") setMobileOpen(false);
+    };
+    document.addEventListener("keydown", handleKey);
+    return () => document.removeEventListener("keydown", handleKey);
+  }, []);
 
-    const today = new Date().toLocaleDateString('en-IN', {
-        weekday: 'short', day: '2-digit', month: 'short', year: 'numeric'
-    });
+  // Prevent body scroll when mobile drawer is open
+  useEffect(() => {
+    document.body.style.overflow = mobileOpen ? "hidden" : "";
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [mobileOpen]);
 
-    return (
-        <>
-            <style>{`
-                @media print {
-                    .rms-sidebar, 
-                    aside,
-                    .layout-header, 
-                    .layout-backdrop {
-                        display: none !important;
-                    }
-                    .layout-root {
-                        display: block !important;
-                        height: auto !important;
-                        background: #ffffff !important;
-                        overflow: visible !important;
-                    }
-                    .layout-content {
-                        display: block !important;
-                        height: auto !important;
-                        overflow: visible !important;
-                    }
-                    .layout-page {
-                        overflow: visible !important;
-                        height: auto !important;
-                        padding: 0 !important;
-                    }
-                }
+  const toggleDesktop = () => setCollapsed((c) => !c);
 
-                .layout-root {
-                    display: flex;
-                    height: 100vh;
-                    width: 100%;
-                    background: #f8f4f0;
-                    overflow: hidden;
-                }
+  const today = new Date().toLocaleDateString("en-IN", {
+    weekday: "short",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
 
-                /* ── Mobile backdrop */
-                .layout-backdrop {
-                    display: none;
-                    position: fixed; inset: 0;
-                    background: rgba(28,28,46,0.5);
-                    z-index: 199;
-                    backdrop-filter: blur(2px);
-                    animation: fadeIn 0.2s ease;
-                }
-                .layout-backdrop.show { display: block; }
-                @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  const displayName = userProfile?.displayName || userProfile?.email || "User";
+  const initial = displayName.charAt(0).toUpperCase() || "U";
 
-                /* ── Content panel */
-                .layout-content {
-                    flex: 1; display: flex; flex-direction: column;
-                    height: 100%; overflow: hidden; min-width: 0;
-                }
+  return (
+    <>
+      <style>{`
+        @media print {
+          .rms-sidebar,
+          aside,
+          .layout-header,
+          .layout-backdrop {
+            display: none !important;
+          }
+          .layout-root, .layout-content, .layout-page {
+            display: block !important;
+            height: auto !important;
+            overflow: visible !important;
+            background: #ffffff !important;
+            padding: 0 !important;
+          }
+        }
 
-                /* ── Top Header */
-                .layout-header {
-                    background: #ffffff;
-                    border-bottom: 1px solid #e2e8f0;
-                    height: 58px;
-                    display: flex;
-                    align-items: center;
-                    justify-content: space-between;
-                    padding: 0 24px;
-                    flex-shrink: 0;
-                    box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.04);
-                    gap: 12px;
-                }
+        .layout-root {
+          display: flex;
+          height: 100vh;
+          width: 100%;
+          overflow: hidden;
+          background-color: var(--bg-primary);
+        }
 
-                /* Desktop toggle (collapse sidebar) */
-                .hdr-desktop-toggle {
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    width: 36px; height: 36px; border-radius: 8px;
-                    background: none; border: none;
-                    color: #64748b; cursor: pointer; transition: all 0.2s;
-                    flex-shrink: 0;
-                }
-                .hdr-desktop-toggle:hover { background: #fff5ec; color: #f97316; }
+        .layout-content {
+          flex: 1;
+          display: flex;
+          flex-direction: column;
+          min-width: 0;
+          height: 100vh;
+          overflow: hidden;
+          background-color: var(--bg-primary);
+        }
 
-                /* Mobile hamburger — shows only on mobile */
-                .hdr-mobile-ham {
-                    display: none;
-                    align-items: center; justify-content: center;
-                    width: 36px; height: 36px; border-radius: 8px;
-                    background: none; border: none;
-                    color: #f97316; cursor: pointer; transition: all 0.2s;
-                    flex-shrink: 0;
-                }
-                .hdr-mobile-ham:hover { background: #fff5ec; }
-                @media (max-width: 900px) {
-                    .hdr-desktop-toggle { display: none; }
-                    .hdr-mobile-ham { display: flex; }
-                }
+        .layout-header {
+          height: 64px;
+          min-height: 64px;
+          background-color: var(--bg-surface);
+          border-bottom: 1px solid var(--border-color);
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          padding: 0 16px;
+          flex-shrink: 0;
+          z-index: 100;
+          box-shadow: var(--shadow-card);
+        }
 
-                /* Page title */
-                .hdr-title-wrap { flex: 1; min-width: 0; }
-                .hdr-title {
-                    font-size: 15px; font-weight: 800; color: #0f172a;
-                    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-                }
-                .hdr-subtitle {
-                    font-size: 11px; color: #f97316; font-weight: 600; margin-top: 1px;
-                    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-                }
-                @media (max-width: 640px) {
-                    .hdr-subtitle { display: none; }
-                    .layout-header { padding: 0 14px; }
-                }
+        .layout-backdrop {
+          display: none;
+          position: fixed;
+          inset: 0;
+          background: rgba(0, 0, 0, 0.6);
+          backdrop-filter: blur(4px);
+          z-index: 190;
+        }
 
-                /* Right controls */
-                .hdr-right {
-                    display: flex; align-items: center; gap: 10px; flex-shrink: 0;
-                }
-                .hdr-date {
-                    font-size: 11.5px; color: #94a3b8; font-weight: 600;
-                    display: flex; align-items: center; gap: 5px;
-                    white-space: nowrap;
-                }
-                @media (max-width: 768px) { .hdr-date { display: none; } }
+        @media (max-width: 900px) {
+          .layout-backdrop.show {
+            display: block;
+          }
+        }
+      `}</style>
 
-                .hdr-divider { width: 1px; height: 26px; background: #e2e8f0; }
-                @media (max-width: 640px) { .hdr-divider { display: none; } }
+      {/* Mobile Backdrop */}
+      <div
+        className={`layout-backdrop${mobileOpen ? " show" : ""}`}
+        onClick={() => setMobileOpen(false)}
+      />
 
-                .hdr-bell {
-                    width: 36px; height: 36px; border-radius: 50%;
-                    background: #fff5ec; border: none; color: #f97316;
-                    cursor: pointer; display: flex; align-items: center;
-                    justify-content: center; position: relative; transition: background 0.2s;
-                }
-                .hdr-bell:hover { background: #ffe0c0; }
-                .hdr-bell-dot {
-                    position: absolute; top: 7px; right: 8px;
-                    width: 7px; height: 7px; border-radius: 50%;
-                    background: #f43f5e; border: 1.5px solid #fff;
-                }
+      <div className="layout-root">
+        {/* ── Sidebar Component */}
+        <Sidebar
+          collapsed={collapsed}
+          mobileOpen={mobileOpen}
+          onClose={() => setMobileOpen(false)}
+        />
 
-                .hdr-profile {
-                    display: flex; align-items: center; gap: 8px;
-                    cursor: default;
-                }
-                .hdr-avatar {
-                    width: 34px; height: 34px; border-radius: 50%;
-                    background: linear-gradient(135deg, #f97316, #ea580c);
-                    display: flex; align-items: center; justify-content: center;
-                    font-weight: 800; color: #fff; font-size: 14px;
-                    border: 2px solid #fff;
-                    box-shadow: 0 4px 12px rgba(249,115,22,0.25); flex-shrink: 0;
-                }
-                .hdr-profile-info { line-height: 1; }
-                .hdr-profile-name { font-size: 12.5px; font-weight: 800; color: #0f172a; }
-                .hdr-profile-role { font-size: 10px; color: #f97316; font-weight: 700; text-transform: uppercase; }
-                @media (max-width: 480px) { .hdr-profile-info { display: none; } }
+        {/* ── Main Panel */}
+        <div className="layout-content">
+          {/* ── Top Header */}
+          <header className="layout-header">
+            <div className="flex items-center gap-3 min-w-0">
+              {/* Desktop Collapse Toggle */}
+              <button
+                type="button"
+                onClick={toggleDesktop}
+                title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+                className="hidden lg:flex w-9 h-9 rounded-xl items-center justify-center border transition-colors cursor-pointer text-[var(--text-secondary)] hover:text-[var(--text-primary)] bg-[var(--bg-secondary)] hover:bg-[var(--border-color)] border-[var(--border-color)]"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} className="w-4 h-4">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+                </svg>
+              </button>
 
-                /* ── Page scrollable area */
-                .layout-page {
-                    flex: 1; overflow-y: auto; overflow-x: hidden;
-                    -webkit-overflow-scrolling: touch;
-                }
-            `}</style>
+              {/* Mobile Hamburger Toggle */}
+              <button
+                type="button"
+                onClick={() => setMobileOpen(true)}
+                title="Open navigation menu"
+                className="lg:hidden w-9 h-9 rounded-xl flex items-center justify-center border transition-colors cursor-pointer text-[var(--text-secondary)] hover:text-[var(--text-primary)] bg-[var(--bg-secondary)] hover:bg-[var(--border-color)] border-[var(--border-color)]"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} className="w-5 h-5">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+                </svg>
+              </button>
 
-            {/* Mobile backdrop */}
-            <div
-                className={`layout-backdrop${mobileOpen ? ' show' : ''}`}
-                onClick={() => setMobileOpen(false)}
-            />
-
-            <div className="layout-root">
-                {/* ── Sidebar (desktop: sticky; mobile: fixed drawer) */}
-                <Sidebar
-                    collapsed={collapsed}
-                    mobileOpen={mobileOpen}
-                    onClose={() => {
-                        setMobileOpen(false);
-                        // On desktop, toggle collapse instead
-                    }}
-                />
-
-                {/* ── Main panel */}
-                <div className="layout-content">
-
-                    {/* ── Header */}
-                    <header className="layout-header">
-                        {/* Desktop sidebar collapse toggle */}
-                        <button className="hdr-desktop-toggle" onClick={toggleDesktop} title="Toggle sidebar">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} width={20} height={20}>
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
-                            </svg>
-                        </button>
-
-                        {/* Mobile hamburger */}
-                        <button className="hdr-mobile-ham" onClick={() => setMobileOpen(true)} title="Open menu">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} width={22} height={22}>
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
-                            </svg>
-                        </button>
-
-                        {/* Page title */}
-                        <div className="hdr-title-wrap">
-                            <div className="hdr-title">{pageInfo.title}</div>
-                            <div className="hdr-subtitle">{pageInfo.subtitle}</div>
-                        </div>
-
-                        {/* Right side */}
-                        <div className="hdr-right">
-                            <div className="hdr-date">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} width={13} height={13}>
-                                    <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
-                                </svg>
-                                {today}
-                            </div>
-
-                            <button className="hdr-bell" title="Notifications">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} width={18} height={18}>
-                                    <path strokeLinecap="round" strokeLinejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
-                                </svg>
-                                <span className="hdr-bell-dot"/>
-                            </button>
-
-                            <div className="hdr-divider"/>
-
-                            <div className="hdr-profile">
-                                <div className="hdr-avatar">K</div>
-                                <div className="hdr-profile-info">
-                                    <div className="hdr-profile-name">Krishna Sharma</div>
-                                    <div className="hdr-profile-role">Owner</div>
-                                </div>
-                            </div>
-                        </div>
-                    </header>
-
-                    {/* ── Page content */}
-                    <main className="layout-page">
-                        <Outlet />
-                    </main>
-
+              {/* Page Title & Breadcrumb Indicator */}
+              <div className="text-left min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="hidden sm:inline-block text-[10px] font-black uppercase tracking-wider text-[var(--primary)] px-2 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20">
+                    {pageInfo.category}
+                  </span>
+                  <h2 className="text-sm sm:text-base font-black text-[var(--text-primary)] truncate tracking-tight">
+                    {pageInfo.title}
+                  </h2>
                 </div>
+                <p className="hidden md:block text-[11px] text-[var(--text-secondary)] font-medium truncate mt-0.5">
+                  {pageInfo.subtitle}
+                </p>
+              </div>
             </div>
-        </>
-    );
+
+            {/* Right Controls */}
+            <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
+              {/* Theme Switcher */}
+              <ThemeToggle />
+
+              {/* Today Date Badge */}
+              <div className="hidden xl:flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold bg-[var(--bg-secondary)] border-[var(--border-color)] text-[var(--text-secondary)]">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="w-3.5 h-3.5">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </svg>
+                <span>{today}</span>
+              </div>
+
+              {/* Notification Popover */}
+              <NotificationBell />
+
+              {/* User Profile Chip */}
+              <div className="flex items-center gap-2 p-1 pl-1.5 pr-2.5 rounded-xl border bg-[var(--bg-secondary)]/50 border-[var(--border-color)] select-none">
+                <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-blue-600 to-indigo-600 text-white font-black text-xs flex items-center justify-center flex-shrink-0 shadow-sm">
+                  {initial}
+                </div>
+                <div className="hidden sm:block text-left leading-tight min-w-0">
+                  <div className="text-[11px] font-extrabold text-[var(--text-primary)] truncate max-w-[120px]">
+                    {displayName}
+                  </div>
+                  <div className="text-[9px] font-black text-[var(--primary)] uppercase tracking-wider">
+                    {role}
+                  </div>
+                </div>
+              </div>
+
+              {/* Header Logout Button */}
+              <button
+                type="button"
+                id="header-logout-btn"
+                onClick={handleLogout}
+                title="Sign out / Logout"
+                className="h-9 px-3 rounded-xl flex items-center gap-1.5 text-xs font-extrabold transition-all duration-150 cursor-pointer shadow-sm
+                  bg-rose-500/10 hover:bg-rose-600 hover:text-white text-rose-600 dark:text-rose-400 border border-rose-500/20"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} className="w-4 h-4">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                </svg>
+                <span className="hidden sm:inline">Logout</span>
+              </button>
+            </div>
+          </header>
+
+          {/* ── Scrollable Page Canvas */}
+          <main className="layout-page flex-1 overflow-y-auto overflow-x-hidden p-3.5 sm:p-5 lg:p-6 text-left">
+            <Outlet />
+          </main>
+        </div>
+      </div>
+    </>
+  );
 }

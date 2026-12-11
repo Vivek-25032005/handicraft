@@ -1,0 +1,35 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // Default Deny
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    // Helper: Verify tenant isolation
+    function isTenantUser(tenantId) {
+      return request.auth != null && (
+        ('tenantId' in request.auth.token && request.auth.token.tenantId == tenantId) ||
+        ('isPlatformAdmin' in request.auth.token && request.auth.token.isPlatformAdmin == true)
+      );
+    }
+
+    // Tenant-isolated product images
+    match /tenants/{tenantId}/products/{fileName} {
+      allow read: if isTenantUser(tenantId);
+      allow write: if isTenantUser(tenantId)
+                   && request.resource.size < 5 * 1024 * 1024
+                   && request.resource.contentType.matches('image/.*');
+      allow delete: if isTenantUser(tenantId);
+    }
+
+    // Tenant-isolated raw materials & documents
+    match /tenants/{tenantId}/documents/{fileName} {
+      allow read: if isTenantUser(tenantId);
+      allow write: if isTenantUser(tenantId)
+                   && request.resource.size < 10 * 1024 * 1024;
+      allow delete: if isTenantUser(tenantId);
+    }
+  }
+}

@@ -1,195 +1,271 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { collection, query, where, getDocs } from "firebase/firestore";
-import { db } from "../services/firebase";
-import { getDefaultLandingPage } from "../utils/permissions";
+import React, { useState } from "react";
+import { useNavigate, useLocation, Link } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
+import { getDefaultLandingPageForRole } from "../utils/roles";
+import ThemeToggle from "../components/ThemeToggle";
 
 export default function Login() {
-    const navigate = useNavigate();
-    const [username, setUsername] = useState("");
-    const [password, setPassword] = useState("");
-    const [showPassword, setShowPassword] = useState(false);
-    const [error, setError] = useState("");
-    const [loading, setLoading] = useState(false);
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { login, resetPassword } = useAuth();
 
-    const handleLogin = async (e) => {
-        e.preventDefault();
-        setError("");
-        setLoading(true);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  // Forgot Password modal state
+  const [showForgotModal, setShowForgotModal] = useState(false);
+  const [resetEmail, setResetEmail] = useState("");
+  const [resetLoading, setResetLoading] = useState(false);
+  const [resetMsg, setResetMsg] = useState("");
+
+  const from = location.state?.from?.pathname;
+
+  const handleLogin = async (e) => {
+    e.preventDefault();
+    setError("");
+    setLoading(true);
+
+    try {
+      const res = await login(email, password);
+      const role = res.userProfile?.role || "Owner";
+      navigate(from || getDefaultLandingPageForRole(role), { replace: true });
+    } catch (err) {
+      console.error("Login error:", err);
+      let msg = "Invalid credentials. Please verify your email and password.";
+      if (err.code === "auth/user-not-found" || err.code === "auth/wrong-password" || err.code === "auth/invalid-credential") {
+        msg = "Invalid email or password. Please try again.";
+      } else if (err.code === "auth/too-many-requests") {
+        msg = "Too many failed attempts. Please try again later or reset your password.";
+      } else if (err.message) {
+        msg = err.message;
+      }
+      setError(msg);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResetPassword = async (e) => {
+    e.preventDefault();
+    if (!resetEmail || !resetEmail.includes("@")) {
+      setError("Please provide a valid email address.");
+      return;
+    }
+    setResetLoading(true);
+    setResetMsg("");
+    try {
+      await resetPassword(resetEmail);
+      setResetMsg("Password reset link has been dispatched to your email address.");
+      setTimeout(() => {
+        setShowForgotModal(false);
+        setResetMsg("");
+      }, 3500);
+    } catch (err) {
+      console.error("Reset password error:", err);
+      setError(err.message || "Failed to send reset link.");
+    } finally {
+      setResetLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-[var(--bg-primary)] flex items-center justify-center p-4 sm:p-6 font-sans select-none transition-colors duration-200">
+      <div className="w-full max-w-4xl flex flex-col md:flex-row rounded-3xl overflow-hidden shadow-2xl bg-[var(--bg-surface)] min-h-[520px] border border-[var(--border-color)] transition-colors duration-200">
         
-        try {
-            if (username.trim() === "admin" && password === "admin@7878") {
-                localStorage.setItem("role", "Admin");
-                localStorage.setItem("token", "mock_jwt_token_admin_9999");
-                localStorage.setItem("staffName", "Administrator");
-                navigate(getDefaultLandingPage("Admin"));
-            } else {
-                // Staff login by phone number
-                const staffQuery = query(collection(db, "staff"), where("phone", "==", username.trim()));
-                const querySnapshot = await getDocs(staffQuery);
+        {/* ── Left Branding Panel ── */}
+        <div className="hidden md:flex md:w-[42%] bg-gradient-to-b from-slate-900 via-indigo-950 to-slate-950 flex-col items-center justify-between p-10 text-center text-white relative overflow-hidden select-none">
+          <div className="absolute w-44 h-44 rounded-full bg-orange-500/10 -top-12 -right-12 blur-2xl pointer-events-none" />
+          <div className="absolute w-32 h-32 rounded-full bg-blue-500/10 -bottom-10 -left-10 blur-xl pointer-events-none" />
 
-                if (!querySnapshot.empty) {
-                    const staffDoc = querySnapshot.docs[0];
-                    const staffData = staffDoc.data();
+          <div className="w-full text-left">
+            <span className="px-3 py-1 rounded-full bg-orange-500/20 text-orange-400 text-[10px] font-extrabold uppercase tracking-widest border border-orange-500/30">
+              SaaS ERP Platform
+            </span>
+          </div>
 
-                    if (staffData.status !== "Active") {
-                        setError("Account is inactive. Please contact the administrator.");
-                        setLoading(false);
-                        return;
-                    }
-
-                    const storedPassword = staffData.password || staffData.passwordHash || "";
-                    if (password === storedPassword) {
-                        localStorage.setItem("role", staffData.role);
-                        localStorage.setItem("token", `mock_jwt_token_staff_${staffDoc.id}`);
-                        localStorage.setItem("staffName", staffData.name);
-                        localStorage.setItem("staffPhone", staffData.phone);
-                        navigate(getDefaultLandingPage(staffData.role));
-                    } else {
-                        setError("Invalid credentials.");
-                        setLoading(false);
-                    }
-                } else {
-                    setError("Invalid credentials.");
-                    setLoading(false);
-                }
-            }
-        } catch (err) {
-            console.error("Login error:", err);
-            setError("An error occurred during sign in. Please try again.");
-            setLoading(false);
-        }
-    };
-
-    return (
-        <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 flex items-center justify-center p-4 font-sans select-none">
-            <div className="w-full max-w-4xl flex flex-col md:flex-row rounded-3xl overflow-hidden shadow-2xl shadow-orange-500/5 bg-white min-h-[520px] border border-slate-100/50">
-
-                {/* ── Left Brand Panel (Hidden on mobile) */}
-                <div className="hidden md:flex md:w-[42%] bg-gradient-to-b from-indigo-950 via-amber-950 to-orange-600 flex-col items-center justify-center p-12 text-center text-white relative overflow-hidden select-none">
-                    <div className="absolute w-44 h-44 rounded-full bg-orange-500/10 -top-12 -right-12 blur-2xl" />
-                    <div className="absolute w-32 h-32 rounded-full bg-white/5 -bottom-10 -left-10 blur-xl" />
-                    
-                    <div className="w-24 h-24 rounded-full bg-white/5 border-2 border-white/10 flex items-center justify-center text-4xl mb-6 shadow-xl animate-pulse">
-                        🍽️
-                    </div>
-                    <div className="text-4xl font-black tracking-widest mb-2 text-white">RMS</div>
-                    <div className="text-xs opacity-75 font-semibold leading-relaxed max-w-[180px]">
-                        Restaurant Management System
-                    </div>
-                    
-                    <div className="mt-8 text-left w-full space-y-3">
-                        {['POS Billing & Orders', 'Kitchen Display (KOT)', 'Staff & Role Management', 'Menu & Table Control', 'Reports & Analytics'].map(f => (
-                            <div key={f} className="flex items-center gap-3 text-xs font-bold opacity-90">
-                                <span className="w-1.5 h-1.5 rounded-full bg-orange-500 shadow-[0_0_8px_#f97316]" />
-                                {f}
-                            </div>
-                        ))}
-                    </div>
-                </div>
-
-                {/* ── Right Form Panel */}
-                <div className="w-full md:w-[58%] flex flex-col justify-center p-8 sm:p-12 bg-white">
-                    {/* Mobile top logo (Shown only on mobile) */}
-                    <div className="block md:hidden text-center mb-6">
-                        <div className="text-4xl">🍽️</div>
-                        <div className="text-2xl font-black text-slate-800 mt-1">RMS</div>
-                        <div className="text-xs text-orange-500 font-bold uppercase tracking-wider">
-                            Restaurant Management System
-                        </div>
-                    </div>
-
-                    <div className="text-2xl sm:text-3xl font-black text-slate-800 tracking-tight mb-1 text-left">
-                        Welcome Back!
-                    </div>
-                    <div className="text-xs sm:text-sm text-slate-400 font-semibold mb-8 text-left">
-                        Sign in to your restaurant dashboard
-                    </div>
-
-                    {error && (
-                        <div className="bg-red-50 border border-red-200 rounded-xl p-3 text-xs font-bold text-red-600 mb-4 flex items-center gap-2 text-left">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} width={16} height={16} className="flex-shrink-0">
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
-                            </svg>
-                            {error}
-                        </div>
-                    )}
-
-                    <form onSubmit={handleLogin} className="space-y-4">
-                        <div className="text-left">
-                            <label className="block text-[10px] font-extrabold text-slate-500 uppercase tracking-widest mb-1.5">
-                                Username / Email
-                            </label>
-                            <input
-                                id="login-username"
-                                type="text"
-                                placeholder="Enter username or phone number"
-                                value={username}
-                                onChange={e => setUsername(e.target.value)}
-                                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 focus:border-orange-500 focus:ring-4 focus:ring-orange-500/10 focus:bg-white rounded-xl text-sm font-semibold text-slate-800 placeholder-slate-400 outline-none transition-all duration-200"
-                                required
-                                autoComplete="username"
-                            />
-                        </div>
-
-                        <div className="text-left">
-                            <label className="block text-[10px] font-extrabold text-slate-500 uppercase tracking-widest mb-1.5">
-                                Password
-                            </label>
-                            <div className="relative">
-                                <input
-                                    id="login-password"
-                                    type={showPassword ? "text" : "password"}
-                                    placeholder="Enter password"
-                                    value={password}
-                                    onChange={e => setPassword(e.target.value)}
-                                    className="w-full pl-4 pr-12 py-3 bg-slate-50 border border-slate-200 focus:border-orange-500 focus:ring-4 focus:ring-orange-500/10 focus:bg-white rounded-xl text-sm font-semibold text-slate-800 placeholder-slate-400 outline-none transition-all duration-200"
-                                    required
-                                    autoComplete="current-password"
-                                />
-                                <button
-                                    type="button"
-                                    onClick={() => setShowPassword(s => !s)}
-                                    className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-orange-500 transition-colors p-1"
-                                >
-                                    {showPassword ? (
-                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} width={20} height={20}>
-                                            <path strokeLinecap="round" strokeLinejoin="round" d="M3.98 8.223A10.477 10.477 0 001.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.45 10.45 0 0112 4.5c4.756 0 8.773 3.162 10.065 7.498a10.523 10.523 0 01-4.293 5.774M6.228 6.228L3 3m3.228 3.228l3.65 3.65m7.894 7.894L21 21m-3.228-3.228l-3.65-3.65m0 0a3 3 0 10-4.243-4.243m4.242 4.242L9.88 9.88" />
-                                        </svg>
-                                    ) : (
-                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} width={20} height={20}>
-                                            <path strokeLinecap="round" strokeLinejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" />
-                                            <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                        </svg>
-                                    )}
-                                </button>
-                            </div>
-                        </div>
-
-                        <div className="flex items-center justify-between text-xs font-bold text-slate-500 my-4">
-                            <label className="flex items-center gap-2 cursor-pointer select-none">
-                                <input type="checkbox" className="accent-orange-500 w-4 h-4 rounded cursor-pointer" />
-                                Remember me
-                            </label>
-                            <a href="#" className="text-orange-500 hover:underline">Forgot Password?</a>
-                        </div>
-
-                        <button
-                            id="login-btn"
-                            type="submit"
-                            disabled={loading}
-                            className="w-full py-3.5 bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white text-sm font-extrabold rounded-xl shadow-lg shadow-orange-500/20 hover:shadow-orange-500/35 transition-all duration-200 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed select-none cursor-pointer"
-                        >
-                            {loading ? '⏳ Signing in...' : '🔑 Sign In'}
-                        </button>
-                    </form>
-
-                    <div className="text-center text-[10px] text-slate-300 font-medium mt-8">
-                        © 2025 RMS — Restaurant Management System
-                    </div>
-                </div>
-
+          <div className="flex flex-col items-center">
+            <div className="w-20 h-20 rounded-2xl bg-gradient-to-tr from-orange-500 to-amber-500 flex items-center justify-center text-4xl mb-4 shadow-xl shadow-orange-500/20 border border-amber-300/30">
+              🏺
             </div>
+            <h2 className="text-2xl font-black tracking-tight text-white">Artisan Cloud</h2>
+            <p className="text-xs text-slate-300 font-semibold leading-relaxed mt-2 max-w-[200px]">
+              Multi-Tenant ERP for Handicraft Manufacturers & Exporters
+            </p>
+          </div>
+
+          <div className="w-full space-y-2.5 text-left border-t border-slate-800/80 pt-6">
+            {[
+              "Multi-tenant company workspace",
+              "Role-based access (Owner, Admin, Manager)",
+              "Raw materials & BOM inventory",
+              "Domestic GST & Export Invoicing"
+            ].map((f) => (
+              <div key={f} className="flex items-center gap-2.5 text-xs text-slate-300 font-medium">
+                <span className="w-1.5 h-1.5 rounded-full bg-orange-400 shadow-[0_0_6px_#fb923c]" />
+                {f}
+              </div>
+            ))}
+          </div>
         </div>
-    );
+
+        {/* ── Right Form Panel ── */}
+        <div className="w-full md:w-[58%] flex flex-col justify-center p-8 sm:p-12 bg-[var(--bg-surface)] text-[var(--text-primary)] relative transition-colors duration-200">
+          <div className="flex items-center justify-between mb-6">
+            <div className="text-left">
+              <span className="text-[11px] font-extrabold text-orange-600 uppercase tracking-widest">
+                Secure Sign In
+              </span>
+              <h1 className="text-2xl sm:text-3xl font-black text-[var(--text-primary)] tracking-tight mt-1">
+                Welcome back
+              </h1>
+              <p className="text-xs text-[var(--text-secondary)] font-medium mt-1">
+                Sign in to access your company manufacturing portal
+              </p>
+            </div>
+            <div className="self-start">
+              <ThemeToggle />
+            </div>
+          </div>
+
+          {error && (
+            <div className="bg-rose-50 border border-rose-200 rounded-xl p-3 text-xs font-bold text-rose-700 mb-4 flex items-center gap-2 text-left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} width={16} height={16} className="flex-shrink-0">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+              </svg>
+              <span>{error}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleLogin} className="space-y-4">
+            <div className="text-left">
+              <label className="block text-[10px] font-extrabold text-slate-600 uppercase tracking-widest mb-1.5">
+                Work Email Address
+              </label>
+              <input
+                id="login-email"
+                type="email"
+                placeholder="name@company.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 focus:border-orange-500 focus:ring-4 focus:ring-orange-500/10 focus:bg-white rounded-xl text-sm font-semibold text-slate-900 placeholder-slate-400 outline-none transition-all"
+                required
+                autoComplete="email"
+              />
+            </div>
+
+            <div className="text-left">
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-[10px] font-extrabold text-slate-600 uppercase tracking-widest">
+                  Password
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setResetEmail(email);
+                    setShowForgotModal(true);
+                  }}
+                  className="text-[11px] font-bold text-orange-600 hover:text-orange-700 hover:underline cursor-pointer"
+                >
+                  Forgot Password?
+                </button>
+              </div>
+              <div className="relative">
+                <input
+                  id="login-password"
+                  type={showPassword ? "text" : "password"}
+                  placeholder="Enter your account password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full pl-4 pr-12 py-3 bg-slate-50 border border-slate-200 focus:border-orange-500 focus:ring-4 focus:ring-orange-500/10 focus:bg-white rounded-xl text-sm font-semibold text-slate-900 placeholder-slate-400 outline-none transition-all"
+                  required
+                  autoComplete="current-password"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((s) => !s)}
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors p-1"
+                >
+                  {showPassword ? "👁️" : "👁️‍🗨️"}
+                </button>
+              </div>
+            </div>
+
+            <button
+              id="login-submit-btn"
+              type="submit"
+              disabled={loading}
+              className="w-full py-3.5 bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white text-sm font-extrabold rounded-xl shadow-lg shadow-orange-500/25 hover:shadow-orange-500/40 transition-all active:scale-95 disabled:opacity-50 cursor-pointer select-none"
+            >
+              {loading ? "Verifying Credentials..." : "Sign In to Workspace"}
+            </button>
+          </form>
+
+          {/* Registration Link */}
+          <div className="mt-8 pt-6 border-t border-[var(--border-color)] text-center text-xs text-[var(--text-secondary)] font-semibold">
+            <span>New manufacturing enterprise? </span>
+            <Link
+              to="/register"
+              className="font-extrabold text-orange-600 hover:text-orange-700 hover:underline"
+            >
+              Register Company
+            </Link>
+          </div>
+        </div>
+
+      </div>
+
+      {/* ── Forgot Password Modal ── */}
+      {showForgotModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-[var(--bg-surface)] text-[var(--text-primary)] rounded-3xl max-w-md w-full p-6 shadow-2xl border border-[var(--border-color)] text-left">
+            <h3 className="text-lg font-black text-[var(--text-primary)]">Reset Your Password</h3>
+            <p className="text-xs text-[var(--text-secondary)] font-medium mt-1 mb-4">
+              Enter your work email address and we will dispatch a secure password reset link.
+            </p>
+
+            {resetMsg ? (
+              <div className="p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-xs font-bold text-emerald-600 dark:text-emerald-400 mb-4">
+                ✓ {resetMsg}
+              </div>
+            ) : (
+              <form onSubmit={handleResetPassword} className="space-y-4">
+                <div>
+                  <label className="block text-[10px] font-extrabold text-[var(--text-secondary)] uppercase tracking-widest mb-1">
+                    Email Address
+                  </label>
+                  <input
+                    type="email"
+                    value={resetEmail}
+                    onChange={(e) => setResetEmail(e.target.value)}
+                    placeholder="name@company.com"
+                    required
+                    className="w-full px-4 py-2.5 bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl text-sm font-semibold outline-none focus:border-orange-500 text-[var(--text-primary)]"
+                  />
+                </div>
+                <div className="flex gap-2 justify-end pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowForgotModal(false)}
+                    className="px-4 py-2 rounded-xl text-xs font-bold text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)] cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={resetLoading}
+                    className="px-5 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold transition-all disabled:opacity-50 cursor-pointer shadow-md shadow-orange-500/20"
+                  >
+                    {resetLoading ? "Sending..." : "Send Reset Link"}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }

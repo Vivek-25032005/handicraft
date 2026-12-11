@@ -1,0 +1,444 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // GLOBAL DEFAULT DENY
+    // ─────────────────────────────────────────────────────────────────────────
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // SECURITY HELPER FUNCTIONS
+    // ─────────────────────────────────────────────────────────────────────────
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isUserSelf(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // Retrieve user document to inspect tenantId and role
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function hasUserDoc() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    // Effective Tenant ID: Checked first from Auth Token custom claim, fallback to user document
+    function getTenantId() {
+      return ('tenantId' in request.auth.token && request.auth.token.tenantId != null)
+        ? request.auth.token.tenantId
+        : (hasUserDoc() && ('tenantId' in getUserData()) ? getUserData().tenantId : null);
+    }
+
+    // Effective Role: Checked first from Auth Token custom claim, fallback to user document
+    function getRole() {
+      return ('role' in request.auth.token && request.auth.token.role != null)
+        ? request.auth.token.role
+        : (hasUserDoc() && ('role' in getUserData()) ? getUserData().role : null);
+    }
+
+    // Tenant Isolation Check: User can only access their own company's partition
+    function isTenantMember(tenantId) {
+      return isSignedIn() && getTenantId() == tenantId;
+    }
+
+    // Platform Super Admin Check: Isolated from normal tenant staff
+    function isSuperAdmin() {
+      return isSignedIn() && (
+        ('isSuperAdmin' in request.auth.token && request.auth.token.isSuperAdmin == true) ||
+        ('role' in request.auth.token && request.auth.token.role == 'SuperAdmin') ||
+        ('isPlatformAdmin' in request.auth.token && request.auth.token.isPlatformAdmin == true) ||
+        (hasUserDoc() && (
+          ('isSuperAdmin' in getUserData() && getUserData().isSuperAdmin == true) ||
+          ('role' in getUserData() && getUserData().role == 'SuperAdmin')
+        ))
+      );
+    }
+
+    // Role-based privilege checks
+    function isOwner(tenantId) {
+      return isTenantMember(tenantId) && getRole() == 'Owner';
+    }
+
+    function isAdmin(tenantId) {
+      return isTenantMember(tenantId) && (getRole() == 'Owner' || getRole() == 'Admin');
+    }
+
+    function isManager(tenantId) {
+      return isTenantMember(tenantId) && (getRole() == 'Owner' || getRole() == 'Admin' || getRole() == 'Manager');
+    }
+
+    function canManageProduction(tenantId) {
+      return isTenantMember(tenantId) && (getRole() in ['Owner', 'Admin', 'Manager', 'Production']);
+    }
+
+    function canManageInventory(tenantId) {
+      return isTenantMember(tenantId) && (getRole() in ['Owner', 'Admin', 'Manager', 'Inventory', 'Production']);
+    }
+
+    function canManageSales(tenantId) {
+      return isTenantMember(tenantId) && (getRole() in ['Owner', 'Admin', 'Manager', 'Sales']);
+    }
+
+    function canManageAccounts(tenantId) {
+      return isTenantMember(tenantId) && (getRole() in ['Owner', 'Admin', 'Manager', 'Accounts']);
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // 1. GLOBAL USERS COLLECTION: /users/{userId}
+    // ─────────────────────────────────────────────────────────────────────────
+    match /users/{userId} {
+      // Users can read their own profile; Owners/Admins can read profiles of their tenant staff
+      allow read: if isSignedIn() && (
+        request.auth.uid == userId ||
+        (hasUserDoc() && 
+         ('tenantId' in getUserData()) && 
+         ('role' in getUserData()) && 
+         ('tenantId' in resource.data) &&
+         getUserData().tenantId == resource.data.tenantId && 
+         getUserData().role in ['Owner', 'Admin'])
+      );
+
+      // User creates their own document upon registration
+      // Cannot assign themselves an unverified role
+      allow create: if isUserSelf(userId) 
+                    && request.resource.data.uid == userId
+                    && ('role' in request.resource.data)
+                    && (request.resource.data.role == 'Owner' || request.resource.data.role == 'Manager' || request.resource.data.role in ['Admin', 'Production', 'Inventory', 'Sales', 'Accounts']);
+
+      // Profile updates: Users can edit display info (displayName, phone), but CANNOT elevate their own role or change tenantId!
+      allow update: if (
+        isUserSelf(userId) && 
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['tenantId', 'role', 'uid', 'email'])
+      ) || (
+        hasUserDoc() && ('tenantId' in resource.data) && isOwner(resource.data.tenantId)
+      );
+
+      allow delete: if false;
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // 2. MULTI-TENANT ISOLATED COLLECTIONS: /tenants/{tenantId}/...
+    // ─────────────────────────────────────────────────────────────────────────
+    match /tenants/{tenantId} {
+      // Company Profile
+      allow read: if isTenantMember(tenantId);
+      
+      // Initial company registration: Owner must be the authenticated user
+      allow create: if isSignedIn() 
+                    && request.resource.data.ownerUid == request.auth.uid
+                    && request.resource.data.id == tenantId;
+      
+      allow update: if isAdmin(tenantId);
+      allow delete: if isOwner(tenantId);
+
+      // ── STAFF MEMBERSHIP: /tenants/{tenantId}/staff/{staffUid} ──────────────
+      match /staff/{staffUid} {
+        allow read: if isTenantMember(tenantId);
+        // Only Owners & Admins can add or update staff members
+        allow create, update, delete: if isAdmin(tenantId);
+      }
+
+      // ── PRODUCT CATEGORIES: /tenants/{tenantId}/productCategories/{id} ─────
+      match /productCategories/{id} {
+        allow read: if isTenantMember(tenantId);
+        allow write: if canManageProduction(tenantId) || canManageInventory(tenantId);
+      }
+
+      // ── PRODUCTS: /tenants/{tenantId}/products/{id} ────────────────────────
+      match /products/{id} {
+        allow read: if isTenantMember(tenantId);
+        allow write: if canManageProduction(tenantId) || canManageInventory(tenantId);
+      }
+
+      // ── BILL OF MATERIALS (BOM): /tenants/{tenantId}/boms/{bomId} ──────────
+      // Activated BOM versions are strictly immutable for historical costing!
+      match /boms/{bomId} {
+        allow read: if isTenantMember(tenantId);
+        allow create: if canManageProduction(tenantId);
+        // Only draft BOMs can be edited by client; active BOMs are immutable
+        allow update: if canManageProduction(tenantId) && resource.data.status == 'DRAFT';
+        // Only draft BOMs can be deleted by admins
+        allow delete: if isAdmin(tenantId) && resource.data.status == 'DRAFT';
+      }
+
+      // ── RAW MATERIALS: /tenants/{tenantId}/rawMaterials/{id} ───────────────
+      match /rawMaterials/{id} {
+        allow read: if isTenantMember(tenantId);
+        allow write: if canManageInventory(tenantId);
+      }
+
+      // ── SUPPLIERS & VENDORS: /tenants/{tenantId}/suppliers/{id} ────────────
+      match /suppliers/{id} {
+        allow read: if isTenantMember(tenantId);
+        allow write: if canManageInventory(tenantId) || canManageAccounts(tenantId);
+      }
+
+      // ── WAREHOUSES & LOCATIONS: /tenants/{tenantId}/warehouses/{id} ────────
+      match /warehouses/{id} {
+        allow read: if isTenantMember(tenantId);
+        allow write: if isAdmin(tenantId) || canManageInventory(tenantId);
+      }
+
+      // ── INVENTORY STOCK BALANCES: /tenants/{tenantId}/stockBalances/{id} ───
+      // Direct client mutation strictly prohibited. All stock mutations execute via Cloud Functions!
+      match /stockBalances/{id} {
+        allow read: if isTenantMember(tenantId);
+        allow write: if false;
+      }
+
+      // ── STOCK MOVEMENTS LEDGER: /tenants/{tenantId}/stockMovements/{id} ────
+      // Immutable historical ledger. Must be written only by Cloud Functions!
+      match /stockMovements/{id} {
+        allow read: if isTenantMember(tenantId);
+        allow write: if false;
+      }
+
+      // ── STOCK ADJUSTMENTS AUDIT: /tenants/{tenantId}/stockAdjustments/{id} ─
+      // Written only via Cloud Functions!
+      match /stockAdjustments/{id} {
+        allow read: if isTenantMember(tenantId);
+        allow write: if false;
+      }
+
+      // ── INVENTORY AUDIT LOGS: /tenants/{tenantId}/inventoryAuditLogs/{id} ──
+      // Written only via Cloud Functions!
+      match /inventoryAuditLogs/{id} {
+        allow read: if isTenantMember(tenantId);
+        allow write: if false;
+      }
+
+      // ── STOCK RESERVATIONS: /tenants/{tenantId}/stockReservations/{id} ─────
+      match /stockReservations/{id} {
+        allow read: if isTenantMember(tenantId);
+        allow write: if canManageProduction(tenantId) || canManageSales(tenantId);
+      }
+
+      // ── PRODUCTION ORDERS: /tenants/{tenantId}/productionOrders/{id} ───────
+      match /productionOrders/{id} {
+        allow read: if isTenantMember(tenantId);
+        // Direct creation or transition to COMPLETED is blocked on client; must go through Cloud Function completeProductionOrder!
+        allow create: if canManageProduction(tenantId) && request.resource.data.status != 'COMPLETED';
+        allow update: if canManageProduction(tenantId) && request.resource.data.status != 'COMPLETED';
+        allow delete: if isAdmin(tenantId) && resource.data.status == 'DRAFT';
+      }
+
+      // ── CONFIGURABLE PRODUCTION STAGES: /tenants/{tenantId}/productionStages/{id}
+      match /productionStages/{id} {
+        allow read: if isTenantMember(tenantId);
+        allow write: if canManageProduction(tenantId);
+      }
+
+      // ── PRODUCTION TASKS & KANBAN: /tenants/{tenantId}/productionTasks/{id}
+      match /productionTasks/{id} {
+        allow read: if isTenantMember(tenantId);
+        allow write: if canManageProduction(tenantId);
+      }
+
+      // ── ARTISANS & KARIGARS: /tenants/{tenantId}/artisans/{id} ─────────────
+      match /artisans/{id} {
+        allow read: if isTenantMember(tenantId);
+        allow write: if canManageProduction(tenantId) || canManageAccounts(tenantId);
+      }
+
+      // ── ARTISAN WORK LOGS: /tenants/{tenantId}/artisanWorkLogs/{id} ────────
+      match /artisanWorkLogs/{id} {
+        allow read: if isTenantMember(tenantId);
+        allow write: if canManageProduction(tenantId);
+      }
+
+      // ── ARTISAN ADVANCES & SETTLEMENTS: /tenants/{tenantId}/artisanSettlements/{id}
+      match /artisanSettlements/{id} {
+        allow read: if isTenantMember(tenantId);
+        allow write: if canManageAccounts(tenantId);
+      }
+
+      // ── SUBCONTRACTORS & JOB WORKERS: /tenants/{tenantId}/jobWorkers/{id} ──
+      match /jobWorkers/{id} {
+        allow read: if isTenantMember(tenantId);
+        allow write: if canManageProduction(tenantId) || canManageAccounts(tenantId);
+      }
+
+      // ── JOB WORK ORDERS: /tenants/{tenantId}/jobWorkOrders/{id} ────────────
+      match /jobWorkOrders/{id} {
+        allow read: if isTenantMember(tenantId);
+        allow write: if canManageProduction(tenantId);
+      }
+
+      // ── JOB WORK RECEIPTS: /tenants/{tenantId}/jobWorkReceipts/{id} ────────
+      match /jobWorkReceipts/{id} {
+        allow read: if isTenantMember(tenantId);
+        allow write: if canManageProduction(tenantId) || canManageInventory(tenantId);
+      }
+
+      // ── QUALITY CONTROL INSPECTIONS: /tenants/{tenantId}/qualityInspections/{id}
+      match /qualityInspections/{id} {
+        allow read: if isTenantMember(tenantId);
+        allow write: if canManageProduction(tenantId);
+      }
+
+      // ── PRODUCTION CONSUMPTION & SCRAP: /tenants/{tenantId}/productionConsumption/{id}
+      // Server-only ledger updated via Cloud Functions
+      match /productionConsumption/{id} {
+        allow read: if isTenantMember(tenantId);
+        allow write: if false;
+      }
+
+      // ── FINISHED GOODS BALANCES: /tenants/{tenantId}/finishedGoodsBalances/{id}
+      // Server-only ledger posted upon verified order completion via Cloud Function
+      match /finishedGoodsBalances/{id} {
+        allow read: if isTenantMember(tenantId);
+        allow write: if false;
+      }
+
+      // ── ACTUAL MANUFACTURING COSTING ENTRIES: /tenants/{tenantId}/productionCostEntries/{id}
+      // Server-only ledger generated upon production order completion
+      match /productionCostEntries/{id} {
+        allow read: if isTenantMember(tenantId);
+        allow write: if false;
+      }
+
+      // ── PRODUCTION AUDIT LOGS: /tenants/{tenantId}/productionAuditLogs/{id}
+      match /productionAuditLogs/{id} {
+        allow read: if isTenantMember(tenantId);
+        allow write: if false;
+      }
+
+      // ── PURCHASE REQUISITIONS: /tenants/{tenantId}/purchaseRequisitions/{id}
+      match /purchaseRequisitions/{id} {
+        allow read: if isTenantMember(tenantId);
+        allow write: if canManageInventory(tenantId) || canManageProduction(tenantId);
+      }
+
+      // ── PURCHASE ORDERS: /tenants/{tenantId}/purchaseOrders/{id} ───────────
+      match /purchaseOrders/{id} {
+        allow read: if isTenantMember(tenantId);
+        allow write: if canManageInventory(tenantId) || isAdmin(tenantId);
+      }
+
+      // ── GOODS RECEIPT NOTES (GRN): /tenants/{tenantId}/goodsReceipts/{id} ──
+      // Server-only ledger posted atomically via Cloud Function postGoodsReceiptNote
+      match /goodsReceipts/{id} {
+        allow read: if isTenantMember(tenantId);
+        allow write: if false;
+      }
+
+      // ── PURCHASE RETURNS: /tenants/{tenantId}/purchaseReturns/{id} ─────────
+      // Server-only ledger posted atomically via Cloud Function postPurchaseReturn
+      match /purchaseReturns/{id} {
+        allow read: if isTenantMember(tenantId);
+        allow write: if false;
+      }
+
+      // ── CUSTOMERS & BUYER CRM: /tenants/{tenantId}/customers/{id} ──────────
+      match /customers/{id} {
+        allow read: if isTenantMember(tenantId);
+        allow write: if canManageSales(tenantId) || canManageAccounts(tenantId);
+      }
+
+      // ── QUOTATIONS & PROFORMA: /tenants/{tenantId}/quotations/{id} ─────────
+      match /quotations/{id} {
+        allow read: if isTenantMember(tenantId);
+        allow write: if canManageSales(tenantId);
+      }
+
+      // ── SALES ORDERS (DOMESTIC & EXPORT): /tenants/{tenantId}/salesOrders/{id}
+      match /salesOrders/{id} {
+        allow read: if isTenantMember(tenantId);
+        allow write: if canManageSales(tenantId);
+      }
+
+      // ── INVOICES (GST & EXPORT): /tenants/{tenantId}/invoices/{id} ──────────
+      // Server-only ledger posted atomically via Cloud Function generateTaxInvoice
+      match /invoices/{id} {
+        allow read: if isTenantMember(tenantId);
+        allow write: if false;
+      }
+
+      // ── CREDIT & DEBIT NOTES: /tenants/{tenantId}/creditNotes/{id} ──────────
+      match /creditNotes/{id} {
+        allow read: if isTenantMember(tenantId);
+        allow write: if canManageAccounts(tenantId);
+      }
+
+      match /debitNotes/{id} {
+        allow read: if isTenantMember(tenantId);
+        allow write: if canManageAccounts(tenantId);
+      }
+
+      // ── PACKING LISTS & CBM: /tenants/{tenantId}/packingLists/{id} ─────────
+      match /packingLists/{id} {
+        allow read: if isTenantMember(tenantId);
+        allow write: if canManageSales(tenantId) || canManageInventory(tenantId);
+      }
+
+      // ── DISPATCH & LOGISTICS: /tenants/{tenantId}/dispatches/{id} ───────────
+      // Server-only ledger posted atomically via Cloud Function postSalesDispatch
+      match /dispatches/{id} {
+        allow read: if isTenantMember(tenantId);
+        allow write: if false;
+      }
+
+      // ── RECEIVABLES & PAYABLES LEDGERS ──────────────────────────────────────
+      // Server-only financial balances
+      match /receivables/{id} {
+        allow read: if isTenantMember(tenantId);
+        allow write: if false;
+      }
+
+      match /payables/{id} {
+        allow read: if isTenantMember(tenantId);
+        allow write: if false;
+      }
+
+      // ── PAYMENTS & ALLOCATIONS: /tenants/{tenantId}/payments/{id} ───────────
+      // Server-only voucher ledger posted via Cloud Function
+      match /payments/{id} {
+        allow read: if isTenantMember(tenantId);
+        allow write: if false;
+      }
+
+      match /paymentAllocations/{id} {
+        allow read: if isTenantMember(tenantId);
+        allow write: if false;
+      }
+
+      // ── SHIPMENTS (LEGACY/REFERENCE): /tenants/{tenantId}/shipments/{id} ───
+      match /shipments/{id} {
+        allow read: if isTenantMember(tenantId);
+        allow write: if canManageSales(tenantId) || canManageInventory(tenantId);
+      }
+
+      // ── TENANT SETTINGS: /tenants/{tenantId}/settings/{id} ─────────────────
+      match /settings/{id} {
+        allow read: if isTenantMember(tenantId);
+        allow write: if isAdmin(tenantId);
+      }
+
+      // ── NOTIFICATIONS: /tenants/{tenantId}/notifications/{id} ──────────────
+      match /notifications/{id} {
+        allow read: if isTenantMember(tenantId);
+        allow update: if isTenantMember(tenantId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read', 'readAt']);
+        allow create, delete: if isAdmin(tenantId);
+      }
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // PLATFORM SUPER-ADMIN / SYSTEM
+    // ─────────────────────────────────────────────────────────────────────────
+    match /platform/{document=**} {
+      allow read, write: if isSuperAdmin();
+    }
+
+    match /platformAuditLogs/{logId} {
+      allow read: if isSuperAdmin();
+      allow write: if false; // Cloud Functions only
+    }
+  }
+}

@@ -1,0 +1,261 @@
+import {
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  signOut,
+  sendPasswordResetEmail,
+  updateProfile,
+  onAuthStateChanged
+} from "firebase/auth";
+import {
+  doc,
+  setDoc,
+  getDoc,
+  collection,
+  getDocs,
+  deleteDoc,
+  updateDoc
+} from "firebase/firestore";
+import { auth, db } from "./firebase";
+
+// Helper to generate a clean, unique tenant ID slug
+const generateTenantId = (name) => {
+  const clean = (name || "company")
+    .toLowerCase()
+    .trim()
+    .replace(/\s+/g, "-")
+    .replace(/[^\w-]+/g, "")
+    .substring(0, 24);
+  const suffix = Math.random().toString(36).substring(2, 6);
+  return `${clean}-${suffix}`;
+};
+
+export const authService = {
+  /**
+   * Registers a new manufacturing company and sets up the Owner account.
+   */
+  registerCompany: async ({
+    companyName,
+    fullName,
+    email,
+    password,
+    phone = "",
+    businessType = "Handicrafts & Decor",
+    country = "India",
+    currency = "INR",
+    gstin = "",
+    iec = ""
+  }) => {
+    // 1. Create user in Firebase Authentication
+    const cred = await createUserWithEmailAndPassword(auth, email.trim().toLowerCase(), password);
+    const user = cred.user;
+
+    // Update display name
+    await updateProfile(user, {
+      displayName: fullName.trim()
+    });
+
+    const tenantId = generateTenantId(companyName);
+    const now = new Date().toISOString();
+
+    // 2. Create Tenant Document: /tenants/{tenantId}
+    const tenantDoc = {
+      id: tenantId,
+      companyName: companyName.trim(),
+      businessType,
+      country,
+      currency,
+      gstin: gstin.trim(),
+      iec: iec.trim(),
+      ownerUid: user.uid,
+      ownerEmail: email.trim().toLowerCase(),
+      plan: "Standard",
+      subscriptionStatus: "active",
+      createdAt: now,
+      updatedAt: now
+    };
+    await setDoc(doc(db, "tenants", tenantId), tenantDoc);
+
+    // 3. Create User Document: /users/{uid}
+    const userDoc = {
+      uid: user.uid,
+      email: email.trim().toLowerCase(),
+      displayName: fullName.trim(),
+      phone: phone.trim(),
+      tenantId,
+      role: "Owner",
+      status: "active",
+      createdAt: now,
+      updatedAt: now
+    };
+    await setDoc(doc(db, "users", user.uid), userDoc);
+
+    // 4. Create Staff Member entry: /tenants/{tenantId}/staff/{uid}
+    const staffDoc = {
+      uid: user.uid,
+      email: email.trim().toLowerCase(),
+      name: fullName.trim(),
+      phone: phone.trim(),
+      role: "Owner",
+      department: "Executive Management",
+      status: "active",
+      addedAt: now
+    };
+    await setDoc(doc(db, "tenants", tenantId, "staff", user.uid), staffDoc);
+
+    return {
+      user,
+      tenant: tenantDoc,
+      userProfile: userDoc
+    };
+  },
+
+  /**
+   * Signs in a user with email and password.
+   */
+  loginUser: async (email, password) => {
+    const cred = await signInWithEmailAndPassword(auth, email.trim().toLowerCase(), password);
+    const user = cred.user;
+
+    // Refresh token to ensure any newly assigned custom claims (tenantId, role) are active
+    const tokenResult = await user.getIdTokenResult(true);
+
+    // Fetch user profile to get tenantId and role
+    let userProfile = null;
+    try {
+      const profileSnap = await getDoc(doc(db, "users", user.uid));
+      if (profileSnap.exists()) {
+        userProfile = profileSnap.data();
+      }
+    } catch (profErr) {
+      console.warn("[authService] Warning reading user profile:", profErr.message);
+    }
+
+    // Fallback to token claims if profile doc does not exist yet
+    if (!userProfile) {
+      userProfile = {
+        uid: user.uid,
+        email: user.email,
+        displayName: user.displayName || user.email,
+        tenantId: tokenResult.claims?.tenantId || null,
+        role: tokenResult.claims?.role || "Owner",
+        status: "active"
+      };
+    }
+
+    if (userProfile.status === "disabled") {
+      await signOut(auth);
+      throw new Error("Your account has been deactivated. Please contact your company administrator.");
+    }
+
+    // Fetch tenant details safely
+    let tenant = null;
+    const effectiveTenantId = userProfile.tenantId || tokenResult.claims?.tenantId;
+    if (effectiveTenantId) {
+      try {
+        const tenantSnap = await getDoc(doc(db, "tenants", effectiveTenantId));
+        if (tenantSnap.exists()) {
+          tenant = tenantSnap.data();
+        }
+      } catch (tenantErr) {
+        console.warn("[authService] Warning reading tenant details:", tenantErr.message);
+        tenant = { id: effectiveTenantId, companyName: userProfile.companyName || "Workspace" };
+      }
+    }
+
+    return {
+      user,
+      userProfile,
+      tenant
+    };
+  },
+
+  /**
+   * Signs out the current user.
+   */
+  logoutUser: async () => {
+    await signOut(auth);
+    localStorage.removeItem("role");
+    localStorage.removeItem("token");
+    localStorage.removeItem("staffName");
+    localStorage.removeItem("staffPhone");
+  },
+
+  /**
+   * Sends a password reset email.
+   */
+  resetPassword: async (email) => {
+    return sendPasswordResetEmail(auth, email.trim().toLowerCase());
+  },
+
+  /**
+   * Retrieves user profile from /users/{uid}.
+   */
+  getUserProfile: async (uid) => {
+    const snap = await getDoc(doc(db, "users", uid));
+    return snap.exists() ? snap.data() : null;
+  },
+
+  /**
+   * Retrieves company tenant details from /tenants/{tenantId}.
+   */
+  getTenantDetails: async (tenantId) => {
+    const snap = await getDoc(doc(db, "tenants", tenantId));
+    return snap.exists() ? snap.data() : null;
+  },
+
+  /**
+   * Retrieves all staff members of a given tenant.
+   */
+  getTenantStaff: async (tenantId) => {
+    const snap = await getDocs(collection(db, "tenants", tenantId, "staff"));
+    return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  },
+
+  /**
+   * Adds or invites a new staff member to a tenant.
+   */
+  addStaffMember: async (tenantId, staffData) => {
+    const staffId = staffData.uid || `staff_${Date.now()}`;
+    const payload = {
+      uid: staffId,
+      name: staffData.name.trim(),
+      email: staffData.email.trim().toLowerCase(),
+      phone: staffData.phone ? staffData.phone.trim() : "",
+      role: staffData.role || "Manager",
+      department: staffData.department || "Operations",
+      shift: staffData.shift || "General",
+      salaryMonthly: parseFloat(staffData.salaryMonthly) || 0,
+      status: "active",
+      addedAt: new Date().toISOString()
+    };
+
+    await setDoc(doc(db, "tenants", tenantId, "staff", staffId), payload);
+    return { id: staffId, ...payload };
+  },
+
+  /**
+   * Updates an existing staff member's role or status.
+   */
+  updateStaffMember: async (tenantId, staffId, fields) => {
+    await updateDoc(doc(db, "tenants", tenantId, "staff", staffId), fields);
+    const snap = await getDoc(doc(db, "tenants", tenantId, "staff", staffId));
+    return { id: snap.id, ...snap.data() };
+  },
+
+  /**
+   * Removes a staff member from the tenant roster.
+   */
+  removeStaffMember: async (tenantId, staffId) => {
+    await deleteDoc(doc(db, "tenants", tenantId, "staff", staffId));
+    return true;
+  },
+
+  /**
+   * Listens to auth state changes.
+   */
+  onAuthStateChange: (callback) => {
+    return onAuthStateChanged(auth, callback);
+  }
+};
+
+export default authService;

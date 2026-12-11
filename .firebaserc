@@ -1,0 +1,7 @@
+{
+  "projects": {
+    "default": "handicraft-mfg-saas",
+    "staging": "handicraft-mfg-saas-staging",
+    "production": "handicraft-mfg-saas"
+  }
+}
